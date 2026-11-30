@@ -181,3 +181,23 @@ branch, so that contract remains `Unverified`.
 | E-071 | landing frame-budget samples (5 CDP runs) | desktop `medDesk 16.8-33.3ms`, `p95Desk 34.7-50.1ms`, `p95DeskJs 0.3-0.7ms`; mobile `p95Mob 41.8-133.2ms`, `p95MobJs 0.1-0.3ms`. JS time stays under the 4ms/20ms budgets; rAF intervals vary with local headless/software rendering. Last CDP run: `Desktop frame budget` + `4x CPU mobile scroll frame` failed; every functional, budget, layout, shell, and error assertion passed in that run. |
 | E-072 | `apps/web/src/components/site-shell.tsx` + `apps/web/public/scripts/landing-runtime.js` | `<MotionToggle />` removed from header; single footer button with identical SSR/first-client `aria-label`/`title` and `suppressHydrationWarning`; runtime `syncM` only mutates attributes after load, theme/motion bootstraps remain pre-paint; `inkwellio.example` removed from all app source |
 | E-073 | `apps/web/src/components/workspace-shell.tsx`, `topics/page.tsx`, `studio-editor.tsx`, `dashboard-client.tsx` | 248px sticky sidebar + max-w-5xl canvas; mobile 60px top bar with Escape-dismissible drawer; topics 2-column card grid with `<=4px` hover lift; studio prose 68ch + 320px inspector, `Story` label, `17px/1.7` textarea, warning only above 80% byte cap; dashboard 3 real count cards + All tab + title search + `Copy link`/`Copied` |
+
+## M. WP9 Step 1 - app core backend (branch `wp9-app-core`)
+
+**Unverified.** Local PostgreSQL 18 on `127.0.0.1:55433` and local
+`vitest`/`next build` only. No deployed host, no live SMTP transport, and no
+automated content moderation was contacted or built (moderation is deferred).
+The local QA cluster was rebuilt from `initdb` after a corrupted data directory
+(`global/6100` missing) made the first gate run fail at global setup; all three
+migrations were then applied fresh with `drizzle-kit migrate` (`exit 0`).
+
+| ID | Command / source | Trimmed result |
+| --- | --- | --- |
+| E-080 | `apps/web/src/modules/identity/password-policy.ts` | `PASSWORD_MIN_LENGTH = 10`, `PASSWORD_MAX_LENGTH = 128`; 220+ term denylist, leet deobfuscation, sequence and keyboard-walk detection (>=70% of the string), repetition detection, and email-local-part/`inkwellio` context checks; no composition rule, so spaces and passphrases pass |
+| E-081 | `vitest run apps/web/tests/password-policy.test.ts` | `Tests 4 passed`; weak, sequential, repeated and contextual passwords rejected, input never mutated, and the mutation proof fails a length-only validator on every weak candidate |
+| E-082 | `vitest run apps/web/tests/db/wp9-password-policy.test.ts` | `Tests 5 passed`; `POST /api/auth/sign-up/email` returns `400 VALIDATION_ERROR` for `1234567890`, `qwertyuiop`, `password123`, `aaaaaaaaaa` and an email-derived password |
+| E-083 | `apps/web/drizzle/0002_silky_hedge_knight.sql` + `drizzle-kit migrate` | `migrations applied successfully` (`exit 0`) on a fresh database; `posts.visibility`, `publications.default_visibility`, `publication_follows`, `reader_preferences`, `post_comments` created; `vitest run apps/web/tests/db/postgres.test.ts` -> `Tests 20 passed`, including the exact 18-table list |
+| E-084 | `vitest run apps/web/tests/db/wp9-app-core.test.ts` | `Tests 5 passed`: follow is idempotent and 20 parallel calls leave one row; self-follow rejected; `followers_only` matrix gives the body to author and follower only and a <=240-char excerpt plus `locked`/`accessReason` to everyone else; comments gated by visibility and deletable only by author or publication owner; `for_you` falls back to latest instead of an empty page; drafts and deleted posts never appear; erasure leaves `0/0/0` follow/preference/comment rows |
+| E-085 | `REQUIRE_DB=1 DATABASE_URL=postgresql://postgres@localhost:55433/inkwellio BETTER_AUTH_SECRET=... BETTER_AUTH_URL=http://localhost:3000 pnpm check` | lint, typecheck and production build green; `Test Files 66 passed (66)`, `Tests 641 passed (641)`; `no dependency violations found (197 modules, 392 dependencies cruised)` |
+| E-086 | `pnpm exec tsx apps/web/scripts/seed-editorial.ts` (twice) then `--clean` | run 1 `4 publications, 10 articles, 10 new posts, 10 new comments`; run 2 `0 new posts, 0 new comments`; published bodies measure `282-339` words; `2` posts are `followers_only`; `--clean` removed the 4 seeded accounts and left `0` seed rows |
+| E-087 | post-gate cleanup on the local QA cluster | dropped 13 `wp3a_test_*` schemas left by the pre-existing DB suites and deleted 3 users created by the pre-existing `identity-schema.test.ts`/`sign-up.test.ts`; `users=0`, then the seed re-applied to `4 publications / 10 posts / 10 comments / 2 followers_only` |

@@ -54,6 +54,7 @@ export const publications = pgTable(
     slug: text("slug").notNull(),
     name: text("name").notNull(),
     bio: text("bio"),
+    defaultVisibility: text("default_visibility").notNull().default("public"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -67,6 +68,7 @@ export const publications = pgTable(
     ),
     check("publications_name_length_check", sql`char_length(${t.name}) BETWEEN 1 AND 80`),
     check("publications_bio_length_check", sql`${t.bio} IS NULL OR char_length(${t.bio}) <= 500`),
+    check("publications_default_visibility_check", sql`${t.defaultVisibility} IN ('public', 'followers_only')`),
   ],
 );
 

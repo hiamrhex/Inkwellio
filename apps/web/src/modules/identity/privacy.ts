@@ -85,6 +85,21 @@ export interface ExportedAccountPayload {
     bodyMarkdown: string;
     createdAt: string;
   }>;
+  readerPreferences: Array<{
+    topicSlugs: string[];
+    defaultTab: string;
+    updatedAt: string;
+  }>;
+  publicationFollows: Array<{
+    publicationId: string;
+    createdAt: string;
+  }>;
+  postComments: Array<{
+    id: string;
+    postId: string;
+    body: string;
+    createdAt: string;
+  }>;
   auditEvents: Array<{
     id: string;
     occurredAt: string;
@@ -112,6 +127,9 @@ export interface DeletedAccountCounts {
   postTopics: number;
   rateLimits: number;
   rateLimitCounters: number;
+  readerPreferences: number;
+  publicationFollows: number;
+  postComments: number;
 }
 
 export interface ErasedAccountCacheTargets {
@@ -315,6 +333,28 @@ export async function exportUserAccountData(
     [userId],
   );
 
+  const wp9PrefsRes = await pool.query<{
+    topic_slugs: string[];
+    default_tab: string;
+    updated_at: Date;
+  }>(
+    `SELECT topic_slugs, default_tab, updated_at FROM reader_preferences WHERE user_id = $1`,
+    [userId],
+  );
+  const wp9FollowsRes = await pool.query<{ publication_id: string; created_at: Date }>(
+    `SELECT publication_id, created_at FROM publication_follows WHERE follower_user_id = $1`,
+    [userId],
+  );
+  const wp9CommentsRes = await pool.query<{
+    id: string;
+    post_id: string;
+    body: string;
+    created_at: Date;
+  }>(
+    `SELECT id, post_id, body, created_at FROM post_comments WHERE author_user_id = $1`,
+    [userId],
+  );
+
   return {
     exportedAt: new Date().toISOString(),
     user: {
@@ -372,6 +412,21 @@ export async function exportUserAccountData(
       title: r.title,
       bodyMarkdown: r.body_markdown,
       createdAt: toIso(r.created_at),
+    })),
+    readerPreferences: wp9PrefsRes.rows.map((p) => ({
+      topicSlugs: p.topic_slugs,
+      defaultTab: p.default_tab,
+      updatedAt: toIso(p.updated_at),
+    })),
+    publicationFollows: wp9FollowsRes.rows.map((f) => ({
+      publicationId: f.publication_id,
+      createdAt: toIso(f.created_at),
+    })),
+    postComments: wp9CommentsRes.rows.map((c) => ({
+      id: c.id,
+      postId: c.post_id,
+      body: c.body,
+      createdAt: toIso(c.created_at),
     })),
     auditEvents: auditRes.rows.map((a) => ({
       id: a.id,
@@ -644,7 +699,20 @@ export async function confirmAccountErasure(input: {
       })),
     };
 
-    // Hard-delete user (ON DELETE CASCADE removes sessions, accounts, publications, posts, revisions, drafts, slug history, post_topics)
+    const readerPreferencesCount = await countQuery(
+      "SELECT count(*)::int AS c FROM reader_preferences WHERE user_id = $1",
+      [input.userId],
+    );
+    const publicationFollowsCount = await countQuery(
+      "SELECT count(*)::int AS c FROM publication_follows WHERE follower_user_id = $1",
+      [input.userId],
+    );
+    const postCommentsCount = await countQuery(
+      "SELECT count(*)::int AS c FROM post_comments WHERE author_user_id = $1",
+      [input.userId],
+    );
+
+    // Hard-delete user (ON DELETE CASCADE removes sessions, accounts, publications, posts, revisions, drafts, slug history, post_topics, follows, preferences and comments)
     const userDeleteRes = await client.query("DELETE FROM users WHERE id = $1", [input.userId]);
 
     await client.query("COMMIT");
@@ -663,6 +731,9 @@ export async function confirmAccountErasure(input: {
       postTopics: postTopicsCount,
       rateLimits: rlDeleteRes.rowCount ?? 0,
       rateLimitCounters: rlcDeleteRes.rowCount ?? 0,
+      readerPreferences: readerPreferencesCount,
+      publicationFollows: publicationFollowsCount,
+      postComments: postCommentsCount,
     };
   } catch (err) {
     await client.query("ROLLBACK");

@@ -5,7 +5,15 @@
  * `Actor` is *not* among them: the module's actor is the row-scoped one from
  * `./errors`, and two different `Actor` exports would invite the wrong one.
  */
-export { draftState, postRevisions, posts, postSlugHistory } from "./schema";
+export {
+  draftState,
+  postComments,
+  postRevisions,
+  posts,
+  postSlugHistory,
+  publicationFollows,
+  readerPreferences,
+} from "./schema";
 export {
   ServiceError,
   conflict,
@@ -28,6 +36,32 @@ export {
   type Resource as AuthorizationResource,
   type Action as AuthorizationAction,
 } from "./ports";
+export {
+  addComment,
+  deleteComment,
+  encodeFeedCursor,
+  followPublication,
+  getFeed,
+  getReaderPreferences,
+  isFollowing,
+  listComments,
+  listFollowing,
+  loadPublishedPostForReader,
+  parseCommentBody,
+  parseFeedTab,
+  parseVisibility,
+  plainExcerpt,
+  unfollowPublication,
+  updatePostVisibility,
+  updatePublicationDefaultVisibility,
+  updateReaderPreferences,
+  type CommentView,
+  type FeedPostView,
+  type FeedTab,
+  type PublicationFollowView,
+  type ReaderPreferencesView,
+  type Visibility,
+} from "./service/social";
 export { BODY_MAX_BYTES, TITLE_MAX, byteLength, parseBodyMarkdown, parseTitle } from "./validation";
 export {
   autosaveDraft,

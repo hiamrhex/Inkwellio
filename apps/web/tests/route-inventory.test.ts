@@ -221,8 +221,10 @@ export function scanApiRoutes(baseDir: string): RouteRecord[] {
  */
 const PUBLIC_API_ALLOW_LIST: ReadonlySet<string> = new Set([
   "auth/[...all]", // Better Auth owns its own credential checks
+  "feed", // published feed with per-post visibility locks
   "health", // liveness probe, no data
   "posts/[id]", // published post by id; drafts are 404 for strangers
+  "posts/[id]/comments", // GET is public; POST requires a session
   "search", // published posts only
   "topics", // curated topic list
 ]);
