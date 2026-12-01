@@ -19,24 +19,43 @@ export async function checkDatabaseHealth(
     return false;
   }
 
+  let timedOut = false;
   let client: HealthProbeClient;
   try {
     // Resolved lazily: a default of `getPool()` would throw while building the
     // arguments, before the DATABASE_URL guard above could answer 503.
-    client = await Promise.race([
-      (pool ?? getPool()).connect(),
-      rejectAfter(timeoutMs, "Health check DB timeout"),
-    ]);
+    const connectPromise = (pool ?? getPool()).connect().then((acquired) => {
+      if (timedOut) {
+        try {
+          acquired.release();
+        } catch {
+          // Best-effort cleanup when the pool has already closed.
+        }
+      }
+      return acquired;
+    });
+    // Prevent an unhandled rejection if connect() rejects after timing out.
+    void connectPromise.catch(() => undefined);
+
+    client = await raceWithTimeout(
+      connectPromise,
+      timeoutMs,
+      "Health check DB timeout",
+    );
   } catch {
-    // Never connected, or gave up: nothing was acquired, nothing to release.
+    // Never connected, or gave up: mark timedOut so a late connect() still releases.
+    timedOut = true;
     return false;
   }
 
   try {
-    await Promise.race([
-      client.query("SELECT 1"),
-      rejectAfter(timeoutMs, "Health check DB timeout"),
-    ]);
+    const queryPromise = client.query("SELECT 1");
+    void queryPromise.catch(() => undefined);
+    await raceWithTimeout(
+      queryPromise,
+      timeoutMs,
+      "Health check DB timeout",
+    );
     return true;
   } catch {
     return false;
@@ -46,10 +65,23 @@ export async function checkDatabaseHealth(
   }
 }
 
-function rejectAfter(ms: number, message: string): Promise<never> {
-  return new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error(message)), ms);
+async function raceWithTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs: number,
+  message: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs);
   });
+
+  try {
+    return await Promise.race([operation, timeout]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
 }
 
 /**

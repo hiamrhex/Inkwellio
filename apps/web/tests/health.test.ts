@@ -156,6 +156,42 @@ describe("B3: Health check endpoint (/api/health, A11)", () => {
     }
   });
 
+  it("releases a late-acquired client when connect() resolves after the timeout", async () => {
+    const origUrl = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = "postgres://probe_user:probe_pass@127.0.0.1:1/inkwellio";
+
+    let releases = 0;
+    let resolveConnect!: (client: HealthProbeClient) => void;
+    const lateClient: HealthProbeClient = {
+      query: async () => ({ rows: [] }),
+      release: () => {
+        releases += 1;
+      },
+    };
+
+    try {
+      const healthy = await checkDatabaseHealth(20, {
+        connect: () =>
+          new Promise<HealthProbeClient>((resolve) => {
+            resolveConnect = resolve;
+          }),
+      });
+      expect(healthy).toBe(false);
+      expect(releases).toBe(0);
+
+      // Simulate connect() settling after checkDatabaseHealth's 5s timeout but before pg's 10s connect timeout.
+      resolveConnect(lateClient);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(releases).toBe(1);
+    } finally {
+      if (origUrl !== undefined) {
+        process.env.DATABASE_URL = origUrl;
+      } else {
+        delete process.env.DATABASE_URL;
+      }
+    }
+  });
+
   it("returns minimal body without internal leak or stack trace", async () => {
     const response = await GET();
     const body = await response.json();
