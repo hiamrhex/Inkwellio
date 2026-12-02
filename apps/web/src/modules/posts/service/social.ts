@@ -184,6 +184,12 @@ export async function getPublicationReaderView(
   actorId: string | null,
 ): Promise<PublicationReaderView> {
   assertUuid(publicationId);
+  const isFollowingExpr = actorId
+    ? sql`exists (
+        select 1 from publication_follows f
+        where f.publication_id = pu.id and f.follower_user_id = ${actorId}
+      )`
+    : sql`false`;
   const found = await row<{
     id: string;
     name: string;
@@ -196,10 +202,7 @@ export async function getPublicationReaderView(
     sql`
       select pu.id, pu.name, pu.slug, pu.owner_id,
              (select count(*)::int from publication_follows f where f.publication_id = pu.id) as follower_count,
-             exists (
-               select 1 from publication_follows f
-               where f.publication_id = pu.id and f.follower_user_id = ${actorId ?? ""}
-             ) as is_following
+             ${isFollowingExpr} as is_following
       from publications pu
       where pu.id = ${publicationId}::uuid
     `,
@@ -632,19 +635,29 @@ export async function getFeed(
   } else if (options.tab === "for_you" && (prefs.topicSlugs.length > 0 || topicFilter !== "")) {
     const slugs = topicFilter !== "" ? [topicFilter] : [...prefs.topicSlugs];
     personalised = true;
+    const followedByActor = options.actorId
+      ? sql`exists (
+          select 1 from publication_follows f
+          where f.publication_id = p.publication_id and f.follower_user_id = ${options.actorId}
+        )`
+      : sql`false`;
     scope = sql`(
       exists (
         select 1 from post_topics pt join topics t on t.id = pt.topic_id
         where pt.post_id = p.id and t.slug = any(${textArray(slugs)})
       )
-      or exists (
-        select 1 from publication_follows f
-        where f.publication_id = p.publication_id and f.follower_user_id = ${options.actorId ?? ""}
-      )
+      or ${followedByActor}
     )`;
   } else {
     scope = sql`true`;
   }
+
+  const isFollowingPubExpr = options.actorId
+    ? sql`exists (
+        select 1 from publication_follows f
+        where f.publication_id = pu.id and f.follower_user_id = ${options.actorId}
+      )`
+    : sql`false`;
 
   const runFeed = (scopeClause: SQL): Promise<FeedRow[]> =>
     rows<FeedRow>(
@@ -652,10 +665,7 @@ export async function getFeed(
       sql`
         select p.id, p.slug, r.title, r.body_markdown, p.published_at, p.visibility,
                pu.owner_id, pu.id as publication_id, pu.name as publication_name, pu.slug as publication_slug,
-               exists (
-                 select 1 from publication_follows f
-                 where f.publication_id = pu.id and f.follower_user_id = ${options.actorId ?? ""}
-               ) as is_following,
+               ${isFollowingPubExpr} as is_following,
                (select count(*)::int from publication_follows f2 where f2.publication_id = pu.id) as follower_count,
                (select count(*)::int from post_comments c where c.post_id = p.id) as comment_count
         from posts p

@@ -40,10 +40,17 @@ const TAB_LABELS: ReadonlyArray<{ readonly key: FilterTab; readonly label: strin
   { key: "deleted", label: "Trash" },
 ];
 
+const HEADING_BY_TAB: Record<FilterTab, string> = {
+  all: "Posts",
+  draft: "Drafts",
+  published: "Published",
+  deleted: "Trash",
+};
+
 export function DashboardClient({
   publication: initialPublication,
   initialPosts,
-  initialFilter = "draft",
+  initialFilter = "all",
 }: DashboardClientProps) {
   const router = useRouter();
   const [publication, setPublication] = useState<DashboardPublication | null>(
@@ -51,6 +58,11 @@ export function DashboardClient({
   );
   const [posts, setPosts] = useState<readonly DashboardPostSummary[]>(initialPosts);
   const [activeTab, setActiveTab] = useState<FilterTab>(initialFilter);
+  const [prevInitialFilter, setPrevInitialFilter] = useState<FilterTab>(initialFilter);
+  if (initialFilter !== prevInitialFilter) {
+    setPrevInitialFilter(initialFilter);
+    setActiveTab(initialFilter);
+  }
   const [pubName, setPubName] = useState("");
   const [pubSlug, setPubSlug] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -58,7 +70,7 @@ export function DashboardClient({
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
   const [notice, setNotice] = useState<FeedbackNotice | null>(null);
   const [titleQuery, setTitleQuery] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
 
   useEffect(() => {
     if (cooldownSeconds <= 0) return undefined;
@@ -326,23 +338,23 @@ export function DashboardClient({
     router.refresh();
   }
 
-  const filteredPosts = posts.filter((post) => {
-    const matchesTab = activeTab === "all" || post.status === activeTab;
-    const query = titleQuery.trim().toLowerCase();
-    return matchesTab && (query === "" || post.title.toLowerCase().includes(query));
-  });
-  const actionsLocked = busyAction !== null || cooldownSeconds > 0;
-
-  async function copyPublicationLink() {
+  async function copyPostLink(post: DashboardPostSummary) {
     if (publication === null) return;
-    const link = `${window.location.origin}/@${encodeURIComponent(publication.slug)}`;
+    const link = `${window.location.origin}/p/${encodeURIComponent(publication.slug)}/${encodeURIComponent(post.slug)}`;
     try {
       await navigator.clipboard.writeText(link);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setCopiedPostId(post.id);
+      window.setTimeout(() => {
+        setCopiedPostId((prev) => (prev === post.id ? null : prev));
+      }, 2000);
     } catch {
-      setNotice({ kind: "error", message: "Could not copy the link. Select the address manually." });
+      setNotice({ kind: "error", message: "Could not copy the link. Copy it from the View link instead." });
     }
+  }
+
+  function selectTab(tab: FilterTab) {
+    setActiveTab(tab);
+    setConfirmDeleteId(null);
   }
 
   const statusCounts = {
@@ -350,6 +362,20 @@ export function DashboardClient({
     published: posts.filter((post) => post.status === "published").length,
     deleted: posts.filter((post) => post.status === "deleted").length,
   };
+  const allActiveCount = statusCounts.draft + statusCounts.published;
+
+  function countForTab(key: FilterTab): number {
+    if (key === "all") return allActiveCount;
+    return statusCounts[key];
+  }
+
+  const filteredPosts = posts.filter((post) => {
+    const matchesTab =
+      activeTab === "all" ? post.status !== "deleted" : post.status === activeTab;
+    const query = titleQuery.trim().toLowerCase();
+    return matchesTab && (query === "" || post.title.toLowerCase().includes(query));
+  });
+  const actionsLocked = busyAction !== null || cooldownSeconds > 0;
 
   return (
     <main
@@ -513,85 +539,50 @@ export function DashboardClient({
           </section>
         ) : (
           <>
-            <header
-              className="workspace-overview-header"
-              style={{
-                backgroundColor: "var(--bg-surface1)",
-                borderColor: "var(--border-hairline)",
-                boxShadow: "var(--shadow-card)",
-              }}
-            >
-              <div className="min-w-0">
-                <h1 className="workspace-page-title">{publication.name}</h1>
-                <div className="workspace-pub-meta">
-                  <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                    @{publication.slug}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void copyPublicationLink()}
-                    className="workspace-quiet-action"
-                    aria-live="polite"
-                  >
-                    {copied ? "Copied" : "Copy link"}
-                  </button>
-                  <Link
-                    href={`/@${encodeURIComponent(publication.slug)}`}
-                    className="workspace-quiet-action"
-                  >
-                    View live
-                  </Link>
-                  <Link href="/settings/privacy" className="workspace-quiet-action">
-                    Privacy &amp; export
-                  </Link>
+            <header className="ghost-dash-header">
+              <div className="ghost-dash-title-row">
+                <div className="min-w-0">
+                  <h1 className="workspace-page-title">
+                    {HEADING_BY_TAB[activeTab]}
+                  </h1>
+                  <div className="workspace-pub-meta">
+                    <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
+                      {publication.name} · @{publication.slug}
+                    </span>
+                    <Link
+                      href={`/@${encodeURIComponent(publication.slug)}`}
+                      className="workspace-quiet-action"
+                    >
+                      View public page
+                    </Link>
+                    <Link href="/settings/privacy" className="workspace-quiet-action">
+                      Privacy &amp; export
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="ghost-dash-search-wrap">
+                  <label htmlFor="post-search" className="sr-only">
+                    Search stories by title
+                  </label>
+                  <input
+                    id="post-search"
+                    type="search"
+                    value={titleQuery}
+                    onChange={(event) => setTitleQuery(event.target.value)}
+                    placeholder="Search posts"
+                    className="ghost-dash-search"
+                  />
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleNewDraft}
-                disabled={actionsLocked}
-                className="workspace-header-new"
-              >
-                {busyAction === "create-post" ? "Creating draft..." : "New draft"}
-              </button>
-            </header>
-
-            <section aria-label="Publication overview" className="workspace-metrics">
-              {(
-                [
-                  { key: "draft", label: "Drafts", count: statusCounts.draft },
-                  { key: "published", label: "Published", count: statusCounts.published },
-                  { key: "deleted", label: "Trash", count: statusCounts.deleted },
-                ] as const
-              ).map((metric) => (
-                <button
-                  key={metric.key}
-                  type="button"
-                  onClick={() => setActiveTab(metric.key)}
-                  className="workspace-metric-card"
-                  data-active={activeTab === metric.key ? "true" : undefined}
-                  style={{
-                    backgroundColor: "var(--bg-surface1)",
-                    borderColor: "var(--border-hairline)",
-                    boxShadow: "var(--shadow-card)",
-                  }}
-                >
-                  <span className="workspace-metric-count font-mono">{metric.count}</span>
-                  <span className="workspace-metric-label">{metric.label}</span>
-                </button>
-              ))}
-            </section>
-
-            <section aria-label="Posts by status" className="workspace-posts-section">
               <div
                 role="tablist"
                 aria-label="Filter posts by lifecycle state"
-                className="flex flex-wrap gap-2 border-b pb-3"
-                style={{ borderColor: "var(--border-hairline)" }}
+                className="ghost-filter-bar"
               >
                 {TAB_LABELS.map((tab) => {
-                  const count = posts.filter((p) => p.status === tab.key).length;
+                  const count = countForTab(tab.key);
                   const selected = activeTab === tab.key;
                   return (
                     <button
@@ -600,241 +591,208 @@ export function DashboardClient({
                       role="tab"
                       data-tab={tab.key}
                       aria-selected={selected}
-                      onClick={() => setActiveTab(tab.key)}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90"
-                      style={{
-                        backgroundColor: selected
-                          ? "var(--btn-primary-bg)"
-                          : "var(--bg-surface1)",
-                        color: selected
-                          ? "var(--btn-primary-text)"
-                          : "var(--text-primary)",
-                        borderColor: "var(--border-hairline)",
-                      }}
+                      onClick={() => selectTab(tab.key)}
+                      className="ghost-filter-pill"
+                      data-active={selected ? "true" : undefined}
                     >
                       <span>{tab.label}</span>{" "}
-                      <span className="font-mono text-xs opacity-80">
-                        {count}
+                      <span className="font-mono text-xs opacity-75">
+                        ({count})
                       </span>
                     </button>
                   );
                 })}
               </div>
+            </header>
 
-              <div className="workspace-search-row">
-                <label htmlFor="post-search" className="sr-only">
-                  Search stories by title
-                </label>
-                <input
-                  id="post-search"
-                  type="search"
-                  value={titleQuery}
-                  onChange={(event) => setTitleQuery(event.target.value)}
-                  placeholder="Search your stories"
-                  className="workspace-search-input"
-                  style={{
-                    backgroundColor: "var(--bg-surface1)",
-                    borderColor: "var(--border-hairline)",
-                    color: "var(--text-primary)",
-                  }}
-                />
-              </div>
-
+            <section aria-label="Posts" className="ghost-posts-section">
               {filteredPosts.length === 0 ? (
-                <div
-                  className="workspace-empty-state"
-                  style={{
-                    backgroundColor: "var(--bg-surface1)",
-                    borderColor: "var(--border-hairline)",
-                    color: "var(--text-muted)",
-                  }}
-                >
+                <div className="ghost-empty-state">
                   <h2 className="workspace-empty-title">
                     {titleQuery.trim() !== ""
-                      ? "No matching stories"
+                      ? "No matching posts"
                       : activeTab === "draft"
-                        ? "Your next story starts here"
+                        ? "No drafts yet"
                         : activeTab === "published"
                           ? "Nothing published yet"
                           : activeTab === "deleted"
                             ? "Trash is empty"
-                            : "No stories yet"}
+                            : "Your desk is clear"}
                   </h2>
-                  <p className="workspace-empty-copy">
+                  <p className="workspace-empty-copy" style={{ color: "var(--text-muted)" }}>
                     {titleQuery.trim() !== ""
                       ? "Try a different title or clear the search."
                       : activeTab === "deleted"
-                        ? "Deleted drafts and stories appear here until you restore them."
-                        : "Write at your own pace. Your draft saves as you go."}
+                        ? "Posts you move to trash appear here until you restore them."
+                        : "Write at your own pace. Your draft saves automatically as you type."}
                   </p>
-                  {titleQuery.trim() === "" ? (
+                  {titleQuery.trim() === "" && posts.length === 0 ? (
                     <button
                       type="button"
                       onClick={handleNewDraft}
                       disabled={actionsLocked}
                       className="workspace-header-new"
                     >
-                      Start writing
+                      {busyAction === "create-post" ? "Creating..." : "Create your first post"}
                     </button>
                   ) : null}
                 </div>
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="ghost-post-list">
                   {filteredPosts.map((post) => {
-                    const statusDotColor =
-                      post.status === "published"
-                        ? "var(--status-live)"
-                        : post.status === "draft"
-                          ? "var(--status-amber)"
-                          : "var(--text-faint)";
+                    const isDeleted = post.status === "deleted";
+                    const isPublished = post.status === "published";
+                    const visibility = post.visibility ?? "public";
+                    const displayTitle =
+                      post.title.trim() !== "" ? post.title : "Untitled draft";
+                    const dateStamp = (post.publishedAt ?? post.updatedAt).slice(0, 10);
+                    const publicPath = `/p/${encodeURIComponent(publication.slug)}/${encodeURIComponent(post.slug)}`;
 
                     return (
-                      <li key={post.id} className="workspace-story-row">
+                      <li key={post.id} className="ghost-post-row">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <span
-                              aria-hidden="true"
-                              className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-                              style={{ backgroundColor: statusDotColor }}
-                            />
-                            <span
-                              className="text-xs font-medium uppercase tracking-wider"
-                              style={{ color: "var(--text-muted)" }}
-                            >
-                              {post.status}
+                          {isDeleted ? (
+                            <h2 className="ghost-post-title">{displayTitle}</h2>
+                          ) : (
+                            <h2 className="ghost-post-title">
+                              <Link
+                                href={`/studio/${encodeURIComponent(post.id)}`}
+                                className="ghost-post-title-link"
+                              >
+                                {displayTitle}
+                              </Link>
+                            </h2>
+                          )}
+
+                          <div className="ghost-post-meta font-mono">
+                            <span className="ghost-meta-status">
+                              <span
+                                aria-hidden="true"
+                                className="ghost-status-dot"
+                                style={{
+                                  backgroundColor: isPublished
+                                    ? "var(--status-live)"
+                                    : post.status === "draft"
+                                      ? "var(--status-amber)"
+                                      : "var(--text-faint)",
+                                }}
+                              />
+                              {post.status === "draft"
+                                ? "Draft"
+                                : isPublished
+                                  ? "Published"
+                                  : "Trash"}
                             </span>
-                            <time
-                              dateTime={post.updatedAt}
-                              className="font-mono text-xs"
-                              style={{ color: "var(--text-faint)" }}
+                            <span aria-hidden="true">·</span>
+                            <span
+                              className={
+                                visibility === "followers_only"
+                                  ? "ghost-audience-followers"
+                                  : "ghost-audience-public"
+                              }
                             >
-                              {post.updatedAt.slice(0, 10)}
+                              {visibility === "followers_only"
+                                ? "Followers only"
+                                : "Public"}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <time dateTime={post.publishedAt ?? post.updatedAt}>
+                              {dateStamp}
                             </time>
                           </div>
-
-                          <h2 className="workspace-story-title">
-                            {post.title.trim() !== "" ? post.title : "Untitled draft"}
-                          </h2>
-
-                          <p className="workspace-story-path font-mono">
-                            /@{publication.slug}/{post.slug}
-                          </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/studio/${encodeURIComponent(post.id)}`}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-80"
-                            style={{
-                              borderColor: "var(--border-hairline)",
-                              color: "var(--text-primary)",
-                            }}
-                          >
-                            Edit
-                          </Link>
-
-                          {post.status === "draft" ? (
-                            <button
-                              type="button"
-                              disabled={actionsLocked}
-                              onClick={() => handlePublish(post)}
-                              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-85 disabled:opacity-60"
-                              style={{
-                                borderColor: "var(--border-hairline)",
-                                color: "var(--text-primary)",
-                              }}
-                            >
-                              {busyAction === `publish:${post.id}` ? "Publishing..." : "Publish"}
-                            </button>
-                          ) : null}
-
-                          {post.status === "published" ? (
-                            <>
-                              <Link
-                                href={`/@${encodeURIComponent(publication.slug)}/${encodeURIComponent(post.slug)}`}
-                                className="inline-flex min-h-[44px] items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-80"
-                                style={{
-                                  borderColor: "var(--border-hairline)",
-                                  color: "var(--text-muted)",
-                                }}
-                              >
-                                View
-                              </Link>
-                              <button
-                                type="button"
-                                disabled={actionsLocked}
-                                onClick={() => handleUnpublish(post)}
-                                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-80 disabled:opacity-60"
-                                style={{
-                                  borderColor: "var(--border-hairline)",
-                                  color: "var(--text-muted)",
-                                }}
-                              >
-                                {busyAction === `unpublish:${post.id}`
-                                  ? "Updating..."
-                                  : "Unpublish"}
-                              </button>
-                            </>
-                          ) : null}
-
-                          {post.status !== "deleted" ? (
-                            confirmDeleteId === post.id ? (
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  disabled={actionsLocked}
-                                  onClick={() => handleDelete(post)}
-                                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md px-3.5 py-2 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-60"
-                                  style={{
-                                    backgroundColor: "var(--btn-primary-bg)",
-                                    color: "var(--btn-primary-text)",
-                                  }}
-                                >
-                                  {busyAction === `delete:${post.id}`
-                                    ? "Deleting..."
-                                    : "Confirm delete"}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(null)}
-                                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-3 py-2 text-sm"
-                                  style={{
-                                    borderColor: "var(--border-hairline)",
-                                    color: "var(--text-muted)",
-                                  }}
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={actionsLocked}
-                                onClick={() => setConfirmDeleteId(post.id)}
-                                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-80 disabled:opacity-60"
-                                style={{
-                                  borderColor: "var(--border-hairline)",
-                                  color: "var(--text-muted)",
-                                }}
-                              >
-                                Move to trash
-                              </button>
-                            )
-                          ) : (
+                        <div className="ghost-row-actions">
+                          {isDeleted ? (
                             <button
                               type="button"
                               disabled={actionsLocked}
                               onClick={() => handleRestore(post)}
-                              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-80 disabled:opacity-60"
-                              style={{
-                                borderColor: "var(--border-hairline)",
-                                color: "var(--text-primary)",
-                              }}
+                              className="ghost-row-btn"
                             >
                               {busyAction === `restore:${post.id}`
                                 ? "Restoring..."
                                 : "Restore"}
                             </button>
+                          ) : (
+                            <>
+                              <Link
+                                href={`/studio/${encodeURIComponent(post.id)}`}
+                                className="ghost-row-btn"
+                              >
+                                Edit
+                              </Link>
+
+                              {post.status === "draft" ? (
+                                <button
+                                  type="button"
+                                  disabled={actionsLocked}
+                                  onClick={() => handlePublish(post)}
+                                  className="ghost-row-btn"
+                                >
+                                  {busyAction === `publish:${post.id}`
+                                    ? "Publishing..."
+                                    : "Publish"}
+                                </button>
+                              ) : null}
+
+                              {isPublished ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void copyPostLink(post)}
+                                    className="ghost-row-btn"
+                                    aria-live="polite"
+                                  >
+                                    {copiedPostId === post.id ? "Copied" : "Copy link"}
+                                  </button>
+                                  <Link href={publicPath} className="ghost-row-btn ghost-row-btn-muted">
+                                    View
+                                  </Link>
+                                  <button
+                                    type="button"
+                                    disabled={actionsLocked}
+                                    onClick={() => handleUnpublish(post)}
+                                    className="ghost-row-btn ghost-row-btn-muted"
+                                  >
+                                    {busyAction === `unpublish:${post.id}`
+                                      ? "Updating..."
+                                      : "Unpublish"}
+                                  </button>
+                                </>
+                              ) : null}
+
+                              {confirmDeleteId === post.id ? (
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={actionsLocked}
+                                    onClick={() => handleDelete(post)}
+                                    className="ghost-row-btn ghost-row-btn-danger"
+                                  >
+                                    {busyAction === `delete:${post.id}`
+                                      ? "Deleting..."
+                                      : "Confirm delete"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="ghost-row-btn ghost-row-btn-muted"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={actionsLocked}
+                                  onClick={() => setConfirmDeleteId(post.id)}
+                                  className="ghost-row-btn ghost-row-btn-muted"
+                                >
+                                  Move to trash
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </li>
