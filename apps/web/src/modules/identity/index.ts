@@ -26,6 +26,11 @@ import { newRequestId } from "@/kernel/request-id";
 import { users, sessions, accounts, verifications, rateLimits } from "./schema";
 import { sendVerificationEmail, sendResetPasswordEmail, isEmailTransportReady, EmailUnavailableError } from "./email";
 import { recordAuditEvent } from "./audit";
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  validatePassword,
+} from "./password-policy";
 import { getClientIp, rateLimitAuth, type RateLimitDecision } from "./limiter";
 import {
   ErasureTokenExpiredError,
@@ -42,6 +47,7 @@ export * from "./limiter";
 export * from "./audit";
 export * from "./email";
 export * from "./privacy";
+export * from "./password-policy";
 
 /**
  * Lazy Better Auth instance.
@@ -98,8 +104,8 @@ export function getAuth() {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
-      minPasswordLength: 8,
-      maxPasswordLength: 128,
+      minPasswordLength: PASSWORD_MIN_LENGTH,
+      maxPasswordLength: PASSWORD_MAX_LENGTH,
       autoSignIn: false,
       resetPasswordTokenExpiresIn: 900, // 15 minutes
       revokeSessionsOnPasswordReset: true,
@@ -424,6 +430,41 @@ export async function handleAuthPost(request: Request): Promise<Response> {
     );
     if (!decision.allowed) {
       return limitResponse(decision, requestId);
+    }
+  }
+
+  /**
+   * NIST/ASVS password policy. Checked before Better Auth so both sign-up and
+   * password reset return the same 400 VALIDATION_ERROR with a reason the
+   * writer can act on, instead of Better Auth's generic length message.
+   */
+  const PASSWORD_POLICY_PATHS = new Set(["sign-up/email", "reset-password"]);
+  if (PASSWORD_POLICY_PATHS.has(subPath)) {
+    try {
+      const cloned = request.clone();
+      const body = (await cloned.json()) as {
+        email?: unknown;
+        password?: unknown;
+        newPassword?: unknown;
+      };
+      const candidate = subPath === "reset-password" ? body.newPassword : body.password;
+      const verdict = validatePassword(
+        typeof candidate === "string" ? candidate : "",
+        { email: typeof body.email === "string" ? body.email : null },
+      );
+      if (!verdict.ok) {
+        return Response.json(
+          {
+            code: "VALIDATION_ERROR",
+            message: verdict.reason ?? "Choose a stronger password.",
+            requestId,
+          },
+          { status: 400, headers: NO_STORE_HEADERS },
+        );
+      }
+    } catch {
+      // A malformed/empty body is Better Auth's own validation concern; the
+      // policy check must not turn it into a password-policy verdict.
     }
   }
 

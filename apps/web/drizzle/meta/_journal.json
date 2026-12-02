@@ -15,6 +15,13 @@
       "when": 1795420068382,
       "tag": "0001_silent_zuras",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795875307119,
+      "tag": "0002_silky_hedge_knight",
+      "breakpoints": true
     }
   ]
 }

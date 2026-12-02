@@ -60,6 +60,10 @@ export type PublishedPostContent = {
   readonly title: string;
   readonly bodyMarkdown: string;
   readonly publishedAt: Date;
+  /** Set for followers-only posts read by a non-follower. */
+  readonly locked?: boolean;
+  readonly accessReason?: "followers_only" | null;
+  readonly excerpt?: string;
 };
 
 /** Keyset cursor: the `(published_at, id)` tuple of the last row on the page. */

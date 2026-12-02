@@ -3,6 +3,7 @@ import {
   FEED_PAGE_SIZE_DEFAULT,
   fetchPublishedPage,
   getPublishedPostById,
+  loadPublishedPostForReader,
   resolvePostSlug,
   type Executor,
   type FeedPage,
@@ -38,6 +39,8 @@ export type PublicReadOptions = {
   readonly executor?: Executor;
   readonly timeoutMs?: number;
   readonly pageSize?: number;
+  /** Signed-in reader id; used to unlock followers-only posts. */
+  readonly actorId?: string | null;
 };
 
 function normalizePublicSlug(rawSlug: string): string | undefined {
@@ -137,6 +140,18 @@ export async function loadPublicPost(
     const post = await getPublishedPostById(executor, resolved.postId);
     if (post === undefined) {
       return { kind: "not_found" };
+    }
+    const access = await loadPublishedPostForReader(
+      executor,
+      resolved.postId,
+      options?.actorId ?? null,
+    );
+    if (access.locked) {
+      return {
+        kind: "ok",
+        publication,
+        post: { ...post, bodyMarkdown: "", locked: true, accessReason: "followers_only", excerpt: access.excerpt },
+      };
     }
 
     return { kind: "ok", publication, post };

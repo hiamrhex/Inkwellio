@@ -33,14 +33,17 @@ const EXPECTED_TABLES = [
   "accounts",
   "audit_events",
   "draft_state",
+  "post_comments",
   "post_revisions",
   "post_slug_history",
   "post_topics",
   "posts",
+  "publication_follows",
   "publication_slug_history",
   "publications",
   "rate_limit_counters",
   "rate_limits",
+  "reader_preferences",
   "sessions",
   "topics",
   "users",
@@ -128,7 +131,7 @@ async function verifyTables(url) {
       console.error(`migrate-and-verify: missing tables: ${missing.join(", ")}`);
       return false;
     }
-    console.log("migrate-and-verify: all 15 expected tables present");
+    console.log(`migrate-and-verify: all ${EXPECTED_TABLES.length} expected tables present`);
     return true;
   } catch (error) {
     // Never surface a driver message: it can contain host or credential text.

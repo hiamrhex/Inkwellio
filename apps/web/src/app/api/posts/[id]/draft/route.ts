@@ -1,5 +1,5 @@
 import { enforceWriteLimit } from "../../../_lib/write-limit";
-import { getDraftForOwner, saveDraft } from "@/modules/posts";
+import { getDraftForOwner, parseVisibility, saveDraft, updatePostVisibility } from "@/modules/posts";
 import { readJsonObject, requireString, requireVersion } from "../../../_lib/body";
 import { dbExecutor } from "../../../_lib/executor";
 import { jsonError, requestIdFrom } from "../../../_lib/respond";
@@ -46,6 +46,9 @@ export async function PUT(
     const expectedVersion = requireVersion(body);
     const title = requireString(body, "title");
     const bodyMarkdown = requireString(body, "bodyMarkdown");
+    // Parse before writing: an invalid visibility must not leave the draft saved.
+    const visibility =
+      body.visibility === undefined ? undefined : parseVisibility(body.visibility);
 
     const result = await saveDraft(dbExecutor(), {
       actor,
@@ -54,6 +57,9 @@ export async function PUT(
       title,
       bodyMarkdown,
     });
+    if (visibility !== undefined) {
+      await updatePostVisibility(dbExecutor(), id, actor.userId, visibility);
+    }
     return Response.json(result, {
       headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
     });

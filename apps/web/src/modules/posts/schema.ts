@@ -12,6 +12,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { publications } from "@/modules/publications";
+import { users } from "@/modules/identity";
 import { slugFormatCheck } from "@/kernel/sql";
 
 /**
@@ -70,6 +71,7 @@ export const posts = pgTable(
       .references(() => publications.id, { onDelete: "cascade" }),
     slug: text("slug").notNull(),
     status: text("status").notNull().default("draft"),
+    visibility: text("visibility").notNull().default("public"),
     publishedRevisionId: uuid("published_revision_id"),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -86,6 +88,7 @@ export const posts = pgTable(
       foreignColumns: [postRevisions.id, postRevisions.postId],
     }),
     check("posts_status_check", sql`${t.status} IN ('draft', 'published', 'deleted')`),
+    check("posts_visibility_check", sql`${t.visibility} IN ('public', 'followers_only')`),
     // Unique among *all* statuses, including deleted: a deleted post keeps its
     // address, so an accidental "undelete" cannot silently take another post's
     // URL, and a released slug can be reused only through slug history.
@@ -170,5 +173,70 @@ export const postSlugHistory = pgTable(
     // A rename redirect looks up `/@publication/old-slug` by slug alone, then
     // joins the post to check the publication still matches.
     index("post_slug_history_slug_idx").on(t.slug),
+  ],
+);
+
+/** One row per (reader, publication) follow. A writer cannot follow themselves.
+ *  Enforced by service validation and by the `publication_follows_self_check`
+ *  guard at the service boundary (the tables have no owner column). */
+export const publicationFollows = pgTable(
+  "publication_follows",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    followerUserId: uuid("follower_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    publicationId: uuid("publication_id")
+      .notNull()
+      .references(() => publications.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("publication_follows_unique").on(t.followerUserId, t.publicationId),
+    index("publication_follows_user_idx").on(t.followerUserId),
+    index("publication_follows_publication_idx").on(t.publicationId),
+  ],
+);
+
+/** Saved reader preferences. `topic_slugs` is a validated text[] referencing
+ *  curated topic slugs. A normalized array was chosen over a join table because
+ *  the set is small (<= 3 in the UI), read as a unit on every feed request, and
+ *  the curated topic service already validates membership; this avoids an extra
+ *  join while keeping one source of truth for valid slugs. */
+export const readerPreferences = pgTable(
+  "reader_preferences",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    topicSlugs: text("topic_slugs").array().notNull().default([]),
+    defaultTab: text("default_tab").notNull().default("for_you"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("reader_preferences_default_tab_check", sql`${t.defaultTab} IN ('for_you', 'following', 'latest')`),
+    check("reader_preferences_topic_count_check", sql`cardinality(${t.topicSlugs}) <= 12`),
+  ],
+);
+
+/** Plain-text comments. Hard delete is used: a removed comment leaves no row
+ *  and no tombstone, and account erasure cascades both author and post keys. */
+export const postComments = pgTable(
+  "post_comments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("post_comments_body_check", sql`char_length(trim(${t.body})) BETWEEN 1 AND 2000`),
+    index("post_comments_post_created_idx").on(t.postId, t.createdAt),
+    index("post_comments_author_idx").on(t.authorUserId),
   ],
 );
