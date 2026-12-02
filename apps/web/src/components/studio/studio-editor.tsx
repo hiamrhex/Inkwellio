@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Chip } from "@inkwellio/ui";
 import {
   BODY_MAX_BYTES,
   MAX_TOPIC_SELECTIONS,
@@ -24,12 +23,15 @@ export interface StudioTopicOption {
   readonly name: string;
 }
 
+export type PostAudienceVisibility = "public" | "followers_only";
+
 export interface StudioEditorProps {
   readonly postId: string;
   readonly publicationSlug: string;
   readonly publicationName: string;
   readonly initialSlug: string;
   readonly initialStatus: "draft" | "published" | "deleted";
+  readonly initialVisibility?: PostAudienceVisibility;
   readonly initialVersion: number;
   readonly initialTitle: string;
   readonly initialBodyMarkdown: string;
@@ -68,6 +70,7 @@ export function StudioEditor({
   publicationName,
   initialSlug,
   initialStatus,
+  initialVisibility = "public",
   initialVersion,
   initialTitle,
   initialBodyMarkdown,
@@ -82,6 +85,8 @@ export function StudioEditor({
   const [status, setStatus] = useState<"draft" | "published" | "deleted">(
     initialStatus,
   );
+  const [visibility, setVisibility] =
+    useState<PostAudienceVisibility>(initialVisibility);
   const [currentSlug, setCurrentSlug] = useState(initialSlug);
   const [slugInput, setSlugInput] = useState(initialSlug);
 
@@ -93,7 +98,7 @@ export function StudioEditor({
   const [topicLimitNotice, setTopicLimitNotice] = useState(false);
 
   const [editorMode, setEditorMode] = useState<"write" | "preview">("write");
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [saveIndicator, setSaveIndicator] = useState<SaveIndicator>("idle");
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [bannerFailureStatus, setBannerFailureStatus] = useState<number | null>(null);
@@ -114,6 +119,8 @@ export function StudioEditor({
     bodyMarkdown: initialBodyMarkdown,
   });
   const saveShortcutRef = useRef<() => void>(() => {});
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
+  const settingsCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (initialCuratedTopics.length > 0) return;
@@ -135,6 +142,19 @@ export function StudioEditor({
     }, 1000);
     return () => clearInterval(timer);
   }, [cooldownSeconds]);
+
+  useEffect(() => {
+    if (!settingsOpen) return undefined;
+    settingsCloseRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSettingsOpen(false);
+        settingsTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [settingsOpen]);
 
   const titleChars = codePointLength(title);
   const bodyBytes = utf8ByteLength(bodyMarkdown);
@@ -175,7 +195,10 @@ export function StudioEditor({
     setBannerMessage(formatApiFailure(res));
   }
 
-  async function saveDraftNow(mode: "manual" | "auto"): Promise<number | null> {
+  async function saveDraftNow(
+    mode: "manual" | "auto",
+    nextVisibility: PostAudienceVisibility = visibility,
+  ): Promise<number | null> {
     if (status === "deleted" || cooldownSeconds > 0) return null;
     if (saveInFlightRef.current) return null;
     if (!validDraftInputs) {
@@ -203,6 +226,7 @@ export function StudioEditor({
           expectedVersion: version,
           title,
           bodyMarkdown,
+          visibility: nextVisibility,
         }),
       },
     );
@@ -268,6 +292,31 @@ export function StudioEditor({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, bodyMarkdown, version, status, isDirty, validDraftInputs, cooldownSeconds, conflictSnapshot]);
+
+  async function handleVisibilityChange(nextVisibility: PostAudienceVisibility) {
+    if (status === "deleted" || cooldownSeconds > 0) return;
+    setVisibility(nextVisibility);
+    setStatusNotice(null);
+
+    if (!validDraftInputs) {
+      setStatusNotice(
+        nextVisibility === "followers_only"
+          ? "Audience set to Followers only — it will save with your draft."
+          : "Audience set to Public — it will save with your draft.",
+      );
+      return;
+    }
+
+    const savedVersion = await saveDraftNow("manual", nextVisibility);
+    if (savedVersion !== null) {
+      setStatusNotice(
+        nextVisibility === "followers_only"
+          ? "Audience saved: Followers only."
+          : "Audience saved: Public.",
+      );
+      router.refresh();
+    }
+  }
 
   async function handleCopyMyText() {
     const text = formatConflictClipboardText(title, bodyMarkdown);
@@ -373,10 +422,7 @@ export function StudioEditor({
 
     let effectiveVersion = version;
 
-    if (
-      action === "publish" &&
-      (isDirty || version === 0)
-    ) {
+    if (action === "publish" && (isDirty || version === 0)) {
       const savedVersion = await saveDraftNow("manual");
       if (savedVersion === null) return;
       effectiveVersion = savedVersion;
@@ -400,6 +446,13 @@ export function StudioEditor({
       return;
     }
 
+    if (action === "delete") {
+      setSettingsOpen(false);
+      router.push("/dashboard?filter=deleted");
+      router.refresh();
+      return;
+    }
+
     setStatus(res.data.status);
     setVersion(res.data.version);
     setStatusNotice(
@@ -407,14 +460,12 @@ export function StudioEditor({
         ? "Post published live."
         : action === "unpublish"
           ? "Post unpublished and returned to drafts."
-          : action === "delete"
-            ? "Post moved to trash."
-            : "Post restored to drafts.",
+          : "Post restored to drafts.",
     );
     router.refresh();
   }
 
-  const livePostPath = `/@${encodeURIComponent(publicationSlug)}/${encodeURIComponent(currentSlug)}`;
+  const livePostPath = `/p/${encodeURIComponent(publicationSlug)}/${encodeURIComponent(currentSlug)}`;
   const slugPreview = normalizeHandleInput(slugInput) || currentSlug;
 
   const saveLabel =
@@ -423,85 +474,114 @@ export function StudioEditor({
       : saveIndicator === "saved"
         ? `Saved · v${version}`
         : saveIndicator === "dirty"
-          ? "Unsaved changes"
+          ? "Unsaved"
           : saveIndicator === "conflict"
-            ? "Version conflict"
+            ? "Conflict"
             : saveIndicator === "failed"
               ? "Save failed"
               : version === 0
                 ? "New draft"
                 : `Saved · v${version}`;
 
+  const statusDotColor =
+    saveIndicator === "conflict" || saveIndicator === "failed"
+      ? "var(--status-amber)"
+      : status === "published"
+        ? "var(--status-live)"
+        : "var(--text-faint)";
+
   const actionsLocked = busyAction !== null || cooldownSeconds > 0;
   const signInHref = `/sign-in?next=${encodeURIComponent(`/studio/${postId}`)}`;
 
   return (
-    <main
-      id="main-content"
-      className="workspace-main"
-      style={{
-        backgroundColor: "var(--bg-canvas)",
-        color: "var(--text-primary)",
-      }}
-    >
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-        <header
-          className="studio-top-strip"
-          style={{ borderColor: "var(--border-hairline)" }}
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/dashboard" className="studio-back-link">
-              ← Posts
-            </Link>
-            <Chip>{publicationName}</Chip>
+    <main id="main-content" className="studio-shell">
+      <header className="studio-topbar">
+        <div className="studio-topbar-left">
+          <Link href="/dashboard" className="studio-back-link">
+            ← Posts
+          </Link>
+          <span className="studio-topbar-status" aria-live="polite">
             <span
-              className="inline-flex items-center gap-1.5 font-mono text-xs uppercase"
-              style={{ color: "var(--text-muted)" }}
-            >
-              <span
-                aria-hidden="true"
-                className="inline-block h-1.5 w-1.5 rounded-full"
-                style={{
-                  backgroundColor:
-                    status === "published"
-                      ? "var(--status-live)"
-                      : status === "draft"
-                        ? "var(--status-amber)"
-                        : "var(--text-faint)",
-                }}
-              />
-              {status}
+              aria-hidden="true"
+              className="studio-status-dot"
+              style={{ backgroundColor: statusDotColor }}
+            />
+            <span>{saveLabel}</span>
+            <span className="hidden sm:inline" style={{ color: "var(--text-faint)" }}>
+              · {publicationName}
             </span>
-          </div>
+          </span>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="studio-save-label" aria-live="polite">
-              {wordCount.toLocaleString()} words · {saveLabel} · Ctrl+S to save
-            </span>
+        <div className="studio-topbar-right">
+          <div className="studio-mode-switch" role="group" aria-label="Editor mode">
             <button
               type="button"
-              className="studio-inspector-toggle"
-              aria-expanded={inspectorOpen}
-              aria-controls="studio-inspector"
-              onClick={() => setInspectorOpen((open) => !open)}
+              aria-pressed={editorMode === "write"}
+              onClick={() => setEditorMode("write")}
+              className="studio-mode-btn"
+              data-active={editorMode === "write" ? "true" : undefined}
             >
-              {inspectorOpen ? "Hide details" : "Show details"}
+              Write
             </button>
-            {status === "published" ? (
-              <Link
-                href={livePostPath}
-                className="inline-flex min-h-[44px] items-center rounded-md border px-3.5 py-2 text-sm font-medium underline underline-offset-4 hover:opacity-80"
-                style={{
-                  borderColor: "var(--border-hairline)",
-                  color: "var(--text-primary)",
-                }}
-              >
-                View live post
-              </Link>
-            ) : null}
+            <button
+              type="button"
+              aria-pressed={editorMode === "preview"}
+              onClick={() => setEditorMode("preview")}
+              className="studio-mode-btn"
+              data-active={editorMode === "preview" ? "true" : undefined}
+            >
+              Preview
+            </button>
           </div>
-        </header>
 
+          {status === "published" ? (
+            <>
+              <Link href={livePostPath} className="studio-quiet-btn hidden sm:inline-flex">
+                View
+              </Link>
+              <button
+                type="button"
+                disabled={actionsLocked}
+                onClick={() => void handleLifecycle("unpublish")}
+                className="studio-quiet-btn hidden sm:inline-flex"
+              >
+                {busyAction === "unpublish" ? "Updating..." : "Unpublish"}
+              </button>
+              <button
+                type="button"
+                disabled={actionsLocked || !validDraftInputs}
+                onClick={() => void handleLifecycle("publish")}
+                className="studio-primary-btn"
+              >
+                {busyAction === "publish" ? "Updating..." : "Update"}
+              </button>
+            </>
+          ) : status === "draft" ? (
+            <button
+              type="button"
+              disabled={actionsLocked || !validDraftInputs}
+              onClick={() => void handleLifecycle("publish")}
+              className="studio-primary-btn"
+            >
+              {busyAction === "publish" ? "Publishing..." : "Publish post"}
+            </button>
+          ) : null}
+
+          <button
+            ref={settingsTriggerRef}
+            type="button"
+            className="studio-inspector-toggle"
+            aria-expanded={settingsOpen}
+            aria-controls="studio-settings-drawer"
+            onClick={() => setSettingsOpen((open) => !open)}
+          >
+            Post settings
+          </button>
+        </div>
+      </header>
+
+      <div className="studio-sheet">
         {cooldownSeconds > 0 ? (
           <div
             role="status"
@@ -619,11 +699,8 @@ export function StudioEditor({
             <h1 className="font-serif text-xl font-semibold">
               This post is in trash
             </h1>
-            <p
-              className="mt-2 text-sm"
-              style={{ color: "var(--text-muted)" }}
-            >
-              Restore this post to drafts before editing, assigning topics, or republishing.
+            <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
+              Restore this post to drafts before editing, changing audience visibility, or republishing.
             </p>
             <div className="mt-4">
               <button
@@ -642,29 +719,11 @@ export function StudioEditor({
           </section>
         ) : null}
 
-        <div className="studio-columns" data-open={inspectorOpen ? "true" : "false"}>
-          <div className="studio-prose-column">
-        <section
-          aria-label="Draft editor"
-          className="studio-prose-card"
-          style={{
-            backgroundColor: "var(--bg-surface1)",
-            borderColor: "var(--border-hairline)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="post-title" className="text-sm font-medium">
-                Title
-              </label>
-              <span
-                className="font-mono text-xs"
-                style={{ color: "var(--text-faint)" }}
-              >
-                {titleChars}/{TITLE_MAX_CHARS}
-              </span>
-            </div>
+        <section aria-label="Draft editor" className="studio-writing-sheet">
+          <div>
+            <label htmlFor="post-title" className="sr-only">
+              Title
+            </label>
             <input
               id="post-title"
               name="title"
@@ -676,234 +735,155 @@ export function StudioEditor({
                 setTitle(e.target.value);
                 setSaveIndicator("dirty");
               }}
-              placeholder="Write a clear headline..."
-              className="min-h-[44px] rounded-md border px-3.5 py-2 font-serif text-xl font-semibold sm:text-2xl"
-              style={{
-                backgroundColor: "var(--bg-canvas)",
-                borderColor: "var(--border-hairline)",
-                color: "var(--text-primary)",
-              }}
+              placeholder="Post title"
+              className="studio-title-input"
             />
           </div>
 
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label htmlFor="post-body" className="text-sm font-medium">
-                Story
-              </label>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-pressed={editorMode === "write"}
-                  onClick={() => setEditorMode("write")}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-md border px-4 py-2 text-sm font-medium"
-                  style={{
-                    backgroundColor:
-                      editorMode === "write"
-                        ? "var(--btn-primary-bg)"
-                        : "var(--bg-canvas)",
-                    color:
-                      editorMode === "write"
-                        ? "var(--btn-primary-text)"
-                        : "var(--text-primary)",
-                    borderColor: "var(--border-hairline)",
-                  }}
-                >
-                  Write
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={editorMode === "preview"}
-                  onClick={() => setEditorMode("preview")}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-md border px-4 py-2 text-sm font-medium"
-                  style={{
-                    backgroundColor:
-                      editorMode === "preview"
-                        ? "var(--btn-primary-bg)"
-                        : "var(--bg-canvas)",
-                    color:
-                      editorMode === "preview"
-                        ? "var(--btn-primary-text)"
-                        : "var(--text-primary)",
-                    borderColor: "var(--border-hairline)",
-                  }}
-                >
-                  Preview
-                </button>
-              </div>
-            </div>
+          <div>
+            <label htmlFor="post-body" className="sr-only">
+              Story
+            </label>
 
             {editorMode === "write" ? (
               <textarea
                 id="post-body"
                 name="bodyMarkdown"
-                rows={16}
+                rows={18}
                 disabled={status === "deleted"}
                 value={bodyMarkdown}
                 onChange={(e) => {
                   setBodyMarkdown(e.target.value);
                   setSaveIndicator("dirty");
                 }}
-                placeholder="Write your story..."
-                className="studio-textarea"
-                style={{
-                  backgroundColor: "var(--bg-canvas)",
-                  borderColor: "var(--border-hairline)",
-                  color: "var(--text-primary)",
-                }}
+                placeholder="Begin writing..."
+                className="studio-story-textarea"
               />
             ) : (
-              <div
-                className="min-h-[320px] rounded-md border p-5 sm:p-8"
-                style={{
-                  backgroundColor: "var(--bg-canvas)",
-                  borderColor: "var(--border-hairline)",
-                }}
-              >
-                <div className="editorial-reading mx-auto max-w-[68ch]">
+              <div className="studio-preview-pane">
+                <div className="editorial-reading">
                   <SafeMarkdownPreview content={bodyMarkdown} />
                 </div>
               </div>
             )}
+          </div>
 
-            <div className="studio-editor-footer">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-xs" style={{ color: "var(--text-faint)" }}>
-                  {wordCount.toLocaleString()} words
+          <div className="studio-sheet-footer">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-xs" style={{ color: "var(--text-faint)" }}>
+                {wordCount.toLocaleString()} words
+              </span>
+              <span className="font-mono text-xs" style={{ color: "var(--text-faint)" }}>
+                · Ctrl+S to save
+              </span>
+              {bodyBytes > BODY_MAX_BYTES * 0.8 ? (
+                <span className="text-xs" style={{ color: "var(--status-amber)" }} role="status">
+                  Story is nearing the {BODY_MAX_BYTES.toLocaleString()}-byte limit.
                 </span>
-                <span className="studio-save-label" style={{ color: "var(--text-faint)" }}>
-                  {saveLabel}
-                </span>
-                <span className="text-xs" style={{ color: "var(--text-faint)" }}>
-                  Ctrl+S to save
-                </span>
-                {bodyBytes > BODY_MAX_BYTES * 0.8 ? (
-                  <span className="text-xs" style={{ color: "var(--status-amber)" }} role="status">
-                    Story is nearing the {BODY_MAX_BYTES.toLocaleString()}-byte limit.
-                  </span>
-                ) : null}
-              </div>
-
-              <button
-                type="button"
-                disabled={status === "deleted" || saveIndicator === "saving" || cooldownSeconds > 0}
-                onClick={() => void saveDraftNow("manual")}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-5 py-2.5 text-sm font-medium transition-opacity hover:opacity-85 disabled:opacity-60"
-                style={{
-                  borderColor: "var(--border-hairline)",
-                  backgroundColor: "var(--bg-surface2)",
-                  color: "var(--text-primary)",
-                }}
-              >
-                {saveIndicator === "saving" ? "Saving..." : "Save draft"}
-              </button>
+              ) : null}
             </div>
-          </div>
-        </section>
-          </div>
 
-          <aside
-            id="studio-inspector"
-            className="studio-inspector"
-            aria-label="Story details"
-          >
-        <section
-          aria-labelledby="topics-heading"
-          className="flex flex-col gap-4 rounded-xl border p-5 sm:p-6"
-          style={{
-            backgroundColor: "var(--bg-surface1)",
-            borderColor: "var(--border-hairline)",
-          }}
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 id="topics-heading" className="text-base font-semibold">
-                Curated topics
-              </h2>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                Select up to {MAX_TOPIC_SELECTIONS} football writing topics.
-              </p>
-            </div>
-            <span
-              className="font-mono text-xs"
-              style={{ color: "var(--text-faint)" }}
-            >
-              {selectedSlugs.length}/{MAX_TOPIC_SELECTIONS} selected
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {curatedTopics.map((topic) => {
-              const active = selectedSlugs.includes(topic.slug);
-              return (
-                <button
-                  key={topic.slug}
-                  type="button"
-                  disabled={status === "deleted"}
-                  aria-pressed={active}
-                  onClick={() => {
-                    const result = toggleTopicSelection(selectedSlugs, topic.slug);
-                    setSelectedSlugs(result.next);
-                    setTopicLimitNotice(result.atLimit);
-                  }}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border px-4 py-2 text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
-                  style={{
-                    backgroundColor: active
-                      ? "var(--btn-primary-bg)"
-                      : "var(--bg-canvas)",
-                    color: active
-                      ? "var(--btn-primary-text)"
-                      : "var(--text-primary)",
-                    borderColor: "var(--border-hairline)",
-                  }}
-                >
-                  {topic.name}
-                </button>
-              );
-            })}
-          </div>
-
-          {topicLimitNotice ? (
-            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-              Maximum {MAX_TOPIC_SELECTIONS} topics allowed per post. Deselect one before adding another.
-            </p>
-          ) : null}
-
-          <div>
             <button
               type="button"
-              disabled={status === "deleted" || actionsLocked}
-              onClick={() => void handleSaveTopics()}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-85 disabled:opacity-60"
-              style={{
-                borderColor: "var(--border-hairline)",
-                backgroundColor: "var(--bg-surface2)",
-                color: "var(--text-primary)",
-              }}
+              disabled={status === "deleted" || saveIndicator === "saving" || cooldownSeconds > 0}
+              onClick={() => void saveDraftNow("manual")}
+              className="studio-quiet-btn"
             >
-              {busyAction === "topics" ? "Saving topics..." : "Save topics"}
+              {saveIndicator === "saving" ? "Saving..." : "Save draft"}
             </button>
           </div>
         </section>
+      </div>
 
-        <section
-          aria-labelledby="publishing-controls-heading"
-          className="flex flex-col gap-5 rounded-xl border p-5 sm:p-6"
-          style={{
-            backgroundColor: "var(--bg-surface1)",
-            borderColor: "var(--border-hairline)",
+      {settingsOpen ? (
+        <button
+          type="button"
+          className="studio-drawer-scrim"
+          aria-label="Close post settings"
+          onClick={() => {
+            setSettingsOpen(false);
+            settingsTriggerRef.current?.focus();
           }}
-        >
-          <h2 id="publishing-controls-heading" className="text-base font-semibold">
-            Publishing &amp; URL
-          </h2>
+        />
+      ) : null}
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="flex flex-1 flex-col gap-1.5">
-              <label htmlFor="post-slug" className="text-sm font-medium">
-                Post slug
+      <aside
+        id="studio-settings-drawer"
+        className="studio-drawer"
+        data-open={settingsOpen ? "true" : "false"}
+        aria-label="Post settings"
+        aria-hidden={!settingsOpen}
+      >
+        <div className="studio-drawer-head">
+          <h2 className="studio-drawer-title">Post settings</h2>
+          <button
+            ref={settingsCloseRef}
+            type="button"
+            className="studio-quiet-btn"
+            aria-label="Close post settings"
+            onClick={() => {
+              setSettingsOpen(false);
+              settingsTriggerRef.current?.focus();
+            }}
+          >
+            Close
+          </button>
+        </div>
+
+        <div className="studio-drawer-body">
+          <fieldset className="studio-drawer-section">
+            <legend className="studio-drawer-label">Audience visibility</legend>
+            <div className="studio-visibility-group" role="radiogroup" aria-label="Audience visibility">
+              <label
+                className="studio-visibility-option"
+                data-active={visibility === "public" ? "true" : undefined}
+              >
+                <input
+                  type="radio"
+                  name="visibility"
+                  value="public"
+                  checked={visibility === "public"}
+                  disabled={status === "deleted" || actionsLocked}
+                  onChange={() => void handleVisibilityChange("public")}
+                />
+                <span>
+                  <span className="studio-visibility-name">Public</span>
+                  <span className="studio-visibility-desc">
+                    Anyone on Inkwellio can read
+                  </span>
+                </span>
               </label>
+
+              <label
+                className="studio-visibility-option"
+                data-active={visibility === "followers_only" ? "true" : undefined}
+              >
+                <input
+                  type="radio"
+                  name="visibility"
+                  value="followers_only"
+                  checked={visibility === "followers_only"}
+                  disabled={status === "deleted" || actionsLocked}
+                  onChange={() => void handleVisibilityChange("followers_only")}
+                />
+                <span>
+                  <span className="studio-visibility-name">Followers only</span>
+                  <span className="studio-visibility-desc">
+                    Only you and people who follow your publication can read the full story
+                  </span>
+                </span>
+              </label>
+            </div>
+            <p className="studio-drawer-hint">
+              Drafts remain private to you until published.
+            </p>
+          </fieldset>
+
+          <section className="studio-drawer-section" aria-labelledby="drawer-slug-heading">
+            <label id="drawer-slug-heading" htmlFor="post-slug" className="studio-drawer-label">
+              Post URL
+            </label>
+            <div className="flex flex-col gap-2">
               <input
                 id="post-slug"
                 name="slug"
@@ -912,90 +892,101 @@ export function StudioEditor({
                 value={slugInput}
                 onChange={(e) => setSlugInput(e.target.value)}
                 aria-describedby="post-slug-preview"
-                className="min-h-[44px] rounded-md border px-3.5 py-2 font-mono text-sm"
+                className="min-h-[44px] rounded-md border px-3 py-2 font-mono text-sm"
                 style={{
                   backgroundColor: "var(--bg-canvas)",
                   borderColor: "var(--border-hairline)",
                   color: "var(--text-primary)",
                 }}
               />
+              <button
+                type="button"
+                disabled={status === "deleted" || actionsLocked}
+                onClick={() => void handleRenameSlug()}
+                className="studio-quiet-btn self-start"
+              >
+                {busyAction === "slug" ? "Updating..." : "Update slug"}
+              </button>
             </div>
+            <p id="post-slug-preview" className="studio-drawer-hint font-mono">
+              /p/{publicationSlug}/{slugPreview}
+            </p>
+          </section>
+
+          <section className="studio-drawer-section" aria-labelledby="drawer-topics-heading">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 id="drawer-topics-heading" className="studio-drawer-label">
+                Football topics
+              </h3>
+              <span className="font-mono text-xs" style={{ color: "var(--text-faint)" }}>
+                {selectedSlugs.length}/{MAX_TOPIC_SELECTIONS} selected
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {curatedTopics.map((topic) => {
+                const active = selectedSlugs.includes(topic.slug);
+                return (
+                  <button
+                    key={topic.slug}
+                    type="button"
+                    disabled={status === "deleted"}
+                    aria-pressed={active}
+                    onClick={() => {
+                      const result = toggleTopicSelection(selectedSlugs, topic.slug);
+                      setSelectedSlugs(result.next);
+                      setTopicLimitNotice(result.atLimit);
+                    }}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
+                    style={{
+                      backgroundColor: active
+                        ? "var(--btn-primary-bg)"
+                        : "var(--bg-canvas)",
+                      color: active
+                        ? "var(--btn-primary-text)"
+                        : "var(--text-primary)",
+                      borderColor: "var(--border-hairline)",
+                    }}
+                  >
+                    {topic.name}
+                  </button>
+                );
+              })}
+            </div>
+
+            {topicLimitNotice ? (
+              <p className="studio-drawer-hint">
+                Maximum {MAX_TOPIC_SELECTIONS} topics allowed per post. Deselect one first.
+              </p>
+            ) : null}
+
             <button
               type="button"
               disabled={status === "deleted" || actionsLocked}
-              onClick={() => void handleRenameSlug()}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-sm font-medium disabled:opacity-60"
-              style={{
-                borderColor: "var(--border-hairline)",
-                backgroundColor: "var(--bg-surface2)",
-                color: "var(--text-primary)",
-              }}
+              onClick={() => void handleSaveTopics()}
+              className="studio-quiet-btn self-start"
             >
-              {busyAction === "slug" ? "Renaming..." : "Rename URL"}
+              {busyAction === "topics" ? "Saving topics..." : "Save topics"}
             </button>
-          </div>
+          </section>
 
-          <p
-            id="post-slug-preview"
-            className="font-mono text-xs"
-            style={{ color: "var(--text-faint)" }}
-          >
-            Public address: /@{publicationSlug}/{slugPreview}
-          </p>
-
-          <div
-            className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"
-            style={{ borderColor: "var(--border-hairline)" }}
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              {status === "draft" ? (
+          {status !== "deleted" ? (
+            <section className="studio-drawer-section studio-drawer-danger" aria-labelledby="drawer-danger-heading">
+              <h3 id="drawer-danger-heading" className="studio-drawer-label">
+                Danger zone
+              </h3>
+              {status === "published" ? (
                 <button
                   type="button"
-                  disabled={actionsLocked || !validDraftInputs}
-                  onClick={() => void handleLifecycle("publish")}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md px-5 py-2.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
-                  style={{
-                    backgroundColor: "var(--btn-primary-bg)",
-                    color: "var(--btn-primary-text)",
-                  }}
+                  disabled={actionsLocked}
+                  onClick={() => void handleLifecycle("unpublish")}
+                  className="studio-quiet-btn self-start sm:hidden"
                 >
-                  {busyAction === "publish" ? "Publishing..." : "Publish post"}
+                  {busyAction === "unpublish" ? "Updating..." : "Unpublish"}
                 </button>
               ) : null}
-
-              {status === "published" ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={actionsLocked || !validDraftInputs}
-                    onClick={() => void handleLifecycle("publish")}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md px-5 py-2.5 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
-                    style={{
-                      backgroundColor: "var(--btn-primary-bg)",
-                      color: "var(--btn-primary-text)",
-                    }}
-                  >
-                    {busyAction === "publish" ? "Publishing..." : "Publish updates"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={actionsLocked}
-                    onClick={() => void handleLifecycle("unpublish")}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-sm font-medium"
-                    style={{
-                      borderColor: "var(--border-hairline)",
-                      color: "var(--text-primary)",
-                    }}
-                  >
-                    {busyAction === "unpublish" ? "Unpublishing..." : "Unpublish"}
-                  </button>
-                </>
-              ) : null}
-            </div>
-
-            {status !== "deleted" ? (
-              confirmDelete ? (
-                <div className="flex items-center gap-2">
+              {confirmDelete ? (
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={actionsLocked}
@@ -1011,11 +1002,7 @@ export function StudioEditor({
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-3.5 py-2 text-sm"
-                    style={{
-                      borderColor: "var(--border-hairline)",
-                      color: "var(--text-muted)",
-                    }}
+                    className="studio-quiet-btn"
                   >
                     Cancel
                   </button>
@@ -1025,21 +1012,15 @@ export function StudioEditor({
                   type="button"
                   disabled={actionsLocked}
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-sm font-medium"
-                  style={{
-                    borderColor: "var(--border-hairline)",
-                    color: "var(--text-muted)",
-                  }}
+                  className="studio-quiet-btn self-start"
                 >
                   Move to trash
                 </button>
-              )
-            ) : null}
-          </div>
-        </section>
-          </aside>
+              )}
+            </section>
+          ) : null}
         </div>
-      </div>
+      </aside>
     </main>
   );
 }

@@ -1,16 +1,21 @@
 import { asc, desc, eq } from "drizzle-orm";
+import { connection } from "next/server";
 import { getDb } from "@/kernel/db";
 import { getAuth } from "@/modules/identity";
 import {
   draftState,
   getDraftForOwner,
   getPostById,
+  getReaderPreferences,
   posts,
   type PostStatus,
+  type ReaderPreferencesView,
+  type Visibility,
 } from "@/modules/posts";
 import {
   isServiceError,
   listPublicationsForOwner,
+  publications,
   type Actor,
   type Executor,
   type PublicationSummary,
@@ -28,6 +33,7 @@ export interface DashboardPostSummary {
   readonly slug: string;
   readonly title: string;
   readonly status: PostStatus;
+  readonly visibility?: Visibility;
   readonly version: number;
   readonly updatedAt: string;
   readonly publishedAt: string | null;
@@ -49,6 +55,7 @@ export type StudioLoadResult =
       readonly postId: string;
       readonly slug: string;
       readonly status: PostStatus;
+      readonly visibility: Visibility;
       readonly version: number;
       readonly title: string;
       readonly bodyMarkdown: string;
@@ -75,6 +82,9 @@ export type SettingsLoadResult =
         readonly published: number;
         readonly deleted: number;
       };
+      readonly preferences: ReaderPreferencesView;
+      readonly topics: readonly TopicSummary[];
+      readonly publicationVisibility: Visibility | null;
     }
   | { readonly kind: "unavailable" };
 
@@ -85,6 +95,10 @@ export type SettingsLoadResult =
 export async function resolveStudioSession(
   requestHeaders: Headers,
 ): Promise<StudioSession | null> {
+  // Session state is per reader, so this subtree must never be prerendered.
+  // `connection()` stops partial prerendering here before any request-time
+  // value (the session lookup logs with `new Date()`) is evaluated.
+  await connection();
   try {
     const auth = getAuth();
     const session = await auth.api.getSession({ headers: requestHeaders });
@@ -115,6 +129,9 @@ export async function resolveStudioSession(
 export async function resolveStudioActor(
   requestHeaders: Headers,
 ): Promise<Actor> {
+  // Owner-scoped reads are per request; stop prerendering before the session
+  // lookup touches any request-time value.
+  await connection();
   try {
     const auth = getAuth();
     const session = await auth.api.getSession({ headers: requestHeaders });
@@ -154,6 +171,7 @@ export async function loadDashboardData(
         id: posts.id,
         slug: posts.slug,
         status: posts.status,
+        visibility: posts.visibility,
         publishedAt: posts.publishedAt,
         postUpdatedAt: posts.updatedAt,
         draftTitle: draftState.title,
@@ -173,6 +191,7 @@ export async function loadDashboardData(
         slug: row.slug,
         title: row.draftTitle ?? "",
         status,
+        visibility: row.visibility as Visibility,
         version: row.draftVersion ?? 0,
         updatedAt: updated.toISOString(),
         publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
@@ -210,9 +229,14 @@ export async function loadStudioPostData(
       return { kind: "not_found" };
     }
 
-    const [post, draft, assignedTopics, allTopics] = await Promise.all([
+    const [post, draft, visibilityRows, assignedTopics, allTopics] = await Promise.all([
       getPostById(executor, postId, actor),
       getDraftForOwner(executor, postId, actor),
+      db
+        .select({ visibility: posts.visibility })
+        .from(posts)
+        .where(eq(posts.id, postId))
+        .limit(1),
       db
         .select({
           id: topics.id,
@@ -233,6 +257,7 @@ export async function loadStudioPostData(
       postId: post.id,
       slug: post.slug,
       status: post.status,
+      visibility: (visibilityRows[0]?.visibility ?? "public") as Visibility,
       version: draft.version,
       title: draft.title,
       bodyMarkdown: draft.bodyMarkdown,
@@ -263,6 +288,10 @@ export async function loadSettingsData(
     const executor: Executor = { kind: "db", db };
     const ownPubs = await listPublicationsForOwner(executor, { userId: session.userId });
     const publication = ownPubs[0] ?? null;
+    const [preferences, topics] = await Promise.all([
+      getReaderPreferences(executor, session.userId),
+      listTopics(executor),
+    ]);
 
     if (publication === null) {
       return {
@@ -270,13 +299,23 @@ export async function loadSettingsData(
         session,
         publication: null,
         postCounts: { draft: 0, published: 0, deleted: 0 },
+        preferences,
+        topics,
+        publicationVisibility: null,
       };
     }
 
-    const postRows = await db
-      .select({ status: posts.status })
-      .from(posts)
-      .where(eq(posts.publicationId, publication.id));
+    const [postRows, visibilityRows] = await Promise.all([
+      db
+        .select({ status: posts.status })
+        .from(posts)
+        .where(eq(posts.publicationId, publication.id)),
+      db
+        .select({ defaultVisibility: publications.defaultVisibility })
+        .from(publications)
+        .where(eq(publications.id, publication.id))
+        .limit(1),
+    ]);
 
     let draft = 0;
     let published = 0;
@@ -292,6 +331,12 @@ export async function loadSettingsData(
       session,
       publication,
       postCounts: { draft, published, deleted },
+      preferences,
+      topics,
+      publicationVisibility:
+        visibilityRows[0]?.defaultVisibility === "followers_only"
+          ? "followers_only"
+          : "public",
     };
   } catch {
     return { kind: "unavailable" };

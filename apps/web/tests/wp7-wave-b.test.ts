@@ -136,12 +136,12 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
 
     expect(html).toContain("workspace-shell");
     expect(html).toContain("workspace-sidebar");
+    expect(html).toContain('href="/feed"');
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain('href="/topics"');
     expect(html).toContain('href="/search"');
     expect(html).toContain('href="/settings/privacy"');
-    expect(html).toContain("Browse topics");
-    expect(html).toContain("New story");
+    expect(html).toContain("New post");
     expect(html).not.toContain("data-motion-toggle");
     expect(html).not.toContain('href="/history"');
     expect(html).not.toContain("inkwellio.example");
@@ -152,7 +152,7 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     );
     const headerBlock = shellSrc.slice(0, shellSrc.indexOf("<aside"));
     expect(headerBlock).not.toContain("data-motion-toggle");
-    expect(shellSrc).toContain("aria-label=\"Workspace navigation\"");
+    expect(shellSrc).toContain('aria-label="App navigation"');
     expect(shellSrc).toContain('href={`/@${encodeURIComponent(publication.slug)}`}');
     expect(shellSrc).toContain("setDrawerOpen(false)");
     expect(shellSrc).toContain('event.key === "Escape"');
@@ -259,6 +259,7 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
             slug: "pressing-traps",
             title: "Pressing Traps",
             status: "draft",
+            visibility: "followers_only",
             version: 2,
             updatedAt: "2026-11-27T10:00:00.000Z",
             publishedAt: null,
@@ -267,9 +268,38 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
       }),
     );
     expect(draftHtml).not.toContain('href="/history"');
+    expect(draftHtml).not.toContain("workspace-header-new");
     expect(draftHtml).toContain('href="/settings/privacy"');
     expect(draftHtml).toContain(">Publish<");
-    expect(draftHtml).toContain(">Trash<");
+    expect(draftHtml).toContain(">All</span>");
+    expect(draftHtml).toContain(">Drafts</span>");
+    expect(draftHtml).toContain(">Published</span>");
+    expect(draftHtml).toContain(">Trash</span>");
+    expect(draftHtml).toContain(">(1)<");
+    expect(draftHtml).toContain(">(0)<");
+    expect(draftHtml).toContain("Followers only");
+    expect(draftHtml).toContain("Move to trash");
+
+    const publishedHtml = renderToStaticMarkup(
+      createElement(DashboardClient, {
+        publication: { id: "pub-1", slug: "pitch-notes", name: "Pitch Notes" },
+        initialPosts: [
+          {
+            id: "post-pub",
+            slug: "pressing-traps",
+            title: "Pressing Traps",
+            status: "published",
+            visibility: "public",
+            version: 3,
+            updatedAt: "2026-11-27T10:00:00.000Z",
+            publishedAt: "2026-11-27T11:00:00.000Z",
+          },
+        ],
+      }),
+    );
+    expect(publishedHtml).toContain("Copy link");
+    expect(publishedHtml).toContain(">Unpublish<");
+    expect(publishedHtml).toContain('href="/p/pitch-notes/pressing-traps"');
   });
 
   it("protected routes redirect anonymous users to /sign-in?next=...", () => {
@@ -307,10 +337,15 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
       }),
     );
 
-    expect(html).toContain("workspace-main");
+    expect(html).toContain("studio-shell");
+    expect(html).not.toContain("workspace-main");
     expect(html).toContain('id="main-content"');
-    expect(html).toContain("Ctrl+S to save");
-    expect(html).toContain("Public address: /@pitch-notes/match-plan");
+    expect(html).toContain("Post settings");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('id="studio-settings-drawer"');
+    expect(html).toContain("/p/pitch-notes/match-plan");
+    expect(html).toContain("Public");
+    expect(html).toContain("Followers only");
     expect(html).not.toContain("prefetch={false}");
 
     const studioEditorSrc = fs.readFileSync(
@@ -344,7 +379,7 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(clientSrc).toContain("/api/account/erasure/confirm");
     expect(clientSrc).toContain("/api/auth/sign-out");
     expect(clientSrc).toContain("requestAccountExportDownload");
-    expect(clientSrc).not.toMatch(/\/api\/publications\/[^/]+\s*method:\s*["'](PATCH|PUT)/i);
+    expect(clientSrc).not.toMatch(/\/api\/publications\/(?!me\b)[^/]+\s*[`'"]?\s*,\s*\{\s*method:\s*["'](PATCH|PUT)/i);
 
     const html = renderToStaticMarkup(
       createElement(SettingsPrivacyClient, {
@@ -359,6 +394,9 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
           name: "Pitch Notes",
         },
         postCounts: { draft: 2, published: 3, deleted: 1 },
+        preferences: { topicSlugs: ["tactics"], defaultTab: "for_you" },
+        topics: [{ slug: "tactics", name: "Tactics" }],
+        publicationVisibility: "public",
       }),
     );
 

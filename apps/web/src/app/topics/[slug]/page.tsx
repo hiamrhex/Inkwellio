@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { SiteShell } from "@/components/site-shell";
+import { ReaderChrome } from "@/components/reader-chrome";
 import type { FeedCursor } from "@/modules/posts";
 import { withPublicDbTimeout } from "@/modules/search";
 import { fetchTopicPublishedPage, normalizeTopicSlug } from "@/modules/topics";
@@ -162,16 +162,24 @@ export default function TopicDetailPage({
   searchParams: Promise<{ after?: string; afterId?: string }>;
 }) {
   return (
-    <SiteShell activePath="/topics">
-      <Suspense
-        fallback={
-          <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
-            <p className="text-[var(--text-muted)]">Loading topic...</p>
-          </main>
-        }
-      >
-        <TopicFeedView params={params} searchParams={searchParams} />
-      </Suspense>
-    </SiteShell>
+    <Suspense
+      fallback={
+        <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+          <p className="text-[var(--text-muted)]">Loading topic...</p>
+        </main>
+      }
+    >
+      <ReaderChrome activePath="/topics">
+        <Suspense
+          fallback={
+            <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+              <p className="text-[var(--text-muted)]">Loading topic...</p>
+            </main>
+          }
+        >
+          <TopicFeedView params={params} searchParams={searchParams} />
+        </Suspense>
+      </ReaderChrome>
+    </Suspense>
   );
 }

@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { WorkspaceShell } from "@/components/workspace-shell";
 import {
   loadStudioPostData,
   resolveStudioActor,
@@ -37,7 +36,7 @@ async function StudioLoader({
     return (
       <main
         id="main-content"
-        className="workspace-main flex flex-col items-center justify-center gap-4 px-4 py-16 text-center"
+        className="studio-shell flex flex-col items-center justify-center gap-4 px-4 py-16 text-center"
         style={{
           backgroundColor: "var(--bg-canvas)",
           color: "var(--text-primary)",
@@ -70,6 +69,7 @@ async function StudioLoader({
       publicationName={loaded.publicationName}
       initialSlug={loaded.slug}
       initialStatus={loaded.status}
+      initialVisibility={loaded.visibility}
       initialVersion={loaded.version}
       initialTitle={loaded.title}
       initialBodyMarkdown={loaded.bodyMarkdown}
@@ -85,23 +85,21 @@ export default function StudioPostPage({
   params: Promise<{ postId: string }>;
 }) {
   return (
-    <WorkspaceShell activePath="/studio">
-      <Suspense
-        fallback={
-          <main
-            id="main-content"
-            className="workspace-main py-12"
-            style={{
-              backgroundColor: "var(--bg-canvas)",
-              color: "var(--text-muted)",
-            }}
-          >
-            <div className="mx-auto max-w-4xl text-sm">Loading studio...</div>
-          </main>
-        }
-      >
-        <StudioLoader params={params} />
-      </Suspense>
-    </WorkspaceShell>
+    <Suspense
+      fallback={
+        <main
+          id="main-content"
+          className="studio-shell px-6 py-12"
+          style={{
+            backgroundColor: "var(--bg-canvas)",
+            color: "var(--text-muted)",
+          }}
+        >
+          <div className="mx-auto max-w-[68ch] text-sm">Loading studio...</div>
+        </main>
+      }
+    >
+      <StudioLoader params={params} />
+    </Suspense>
   );
 }
