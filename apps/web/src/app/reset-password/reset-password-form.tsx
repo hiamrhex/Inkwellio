@@ -6,6 +6,8 @@ import {
   focusFirstInvalidField,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
+  PASSWORD_HINT,
+  PASSWORD_POLICY_MESSAGE,
   parseAuthError,
 } from "@/components/auth/auth-form-utils";
 import { PasswordField } from "@/components/auth/password-field";
@@ -39,7 +41,7 @@ export function ResetPasswordForm({
       newPassword.length > MAX_PASSWORD_LENGTH
     ) {
       setPasswordError(
-        `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
+        PASSWORD_POLICY_MESSAGE,
       );
       invalidIds.push("reset-new-password");
     } else {
@@ -159,7 +161,7 @@ export function ResetPasswordForm({
           placeholder="At least 8 characters"
         />
         <p id="reset-password-hint" className="auth-hint">
-          Use between 8 and 128 characters.
+          {PASSWORD_HINT}
         </p>
         {passwordError ? (
           <p id="reset-new-password-error" className="auth-error">

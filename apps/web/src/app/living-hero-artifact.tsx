@@ -441,7 +441,7 @@ export function LivingHeroArtifact() {
 
             <h4
               style={{
-                fontFamily: "var(--font-editorial)",
+                fontFamily: "var(--font-display)",
                 fontSize: "1.25rem",
                 fontWeight: 600,
                 letterSpacing: "-0.02em",
@@ -455,7 +455,7 @@ export function LivingHeroArtifact() {
 
             <div
               style={{
-                fontFamily: "var(--font-editorial)",
+                fontFamily: "var(--font-display)",
                 fontSize: "1rem",
                 lineHeight: 1.7,
                 color: "var(--text-primary)",

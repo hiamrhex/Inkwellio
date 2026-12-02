@@ -42,6 +42,7 @@ export {
   encodeFeedCursor,
   followPublication,
   getFeed,
+  getPublicationReaderView,
   getReaderPreferences,
   isFollowing,
   listComments,
@@ -59,6 +60,7 @@ export {
   type FeedPostView,
   type FeedTab,
   type PublicationFollowView,
+  type PublicationReaderView,
   type ReaderPreferencesView,
   type Visibility,
 } from "./service/social";

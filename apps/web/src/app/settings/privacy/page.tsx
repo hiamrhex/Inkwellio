@@ -56,6 +56,12 @@ async function SettingsPrivacyLoader() {
       session={loaded.session}
       publication={loaded.publication}
       postCounts={loaded.postCounts}
+      preferences={loaded.preferences}
+      topics={loaded.topics.map((topic) => ({
+        slug: topic.slug,
+        name: topic.name,
+      }))}
+      publicationVisibility={loaded.publicationVisibility}
     />
   );
 }

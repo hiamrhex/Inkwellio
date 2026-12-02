@@ -240,7 +240,7 @@ export default function Home() {
 
             <h3
               style={{
-                fontFamily: "var(--font-editorial)",
+                fontFamily: "var(--font-display)",
                 fontSize: "clamp(1.75rem, 4vw, 2.75rem)",
                 fontWeight: 600,
                 letterSpacing: "-0.025em",

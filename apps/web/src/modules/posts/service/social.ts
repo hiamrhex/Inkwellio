@@ -54,7 +54,7 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
-function assertUuid(value: string, label: string): void {
+function assertUuid(value: string): void {
   if (!isUuid(value)) throw notFound();
 }
 
@@ -84,7 +84,7 @@ export async function followPublication(
   userId: string,
   handle: string,
 ): Promise<{ following: true; followerCount: number }> {
-  assertUuid(userId, "User");
+  assertUuid(userId);
   const publication = await publicationByHandle(executor, handle);
   if (publication.ownerId === userId) {
     throw validation();
@@ -103,7 +103,7 @@ export async function unfollowPublication(
   userId: string,
   handle: string,
 ): Promise<{ following: false; followerCount: number }> {
-  assertUuid(userId, "User");
+  assertUuid(userId);
   const publication = await publicationByHandle(executor, handle);
   await queryable(executor).execute(sql`
     delete from publication_follows
@@ -118,7 +118,7 @@ export async function listFollowing(
   limit = 20,
   cursor?: string,
 ): Promise<{ publications: readonly PublicationFollowView[]; nextCursor: string | null }> {
-  assertUuid(userId, "User");
+  assertUuid(userId);
   const bounded = Math.min(Math.max(1, Math.trunc(limit)), 50);
   const found = await rows<{
     id: string;
@@ -164,6 +164,57 @@ export async function isFollowing(
   return found !== undefined;
 }
 
+export interface PublicationReaderView {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly ownerId: string;
+  readonly followerCount: number;
+  readonly isFollowing: boolean;
+}
+
+/**
+ * Header data for `/p/[handle]`: real follower count, viewer follow state and
+ * the owner id (so the page can say "Your publication" instead of a Follow
+ * button, and so comment deletion rules can be shown to the right reader).
+ */
+export async function getPublicationReaderView(
+  executor: Executor,
+  publicationId: string,
+  actorId: string | null,
+): Promise<PublicationReaderView> {
+  assertUuid(publicationId);
+  const found = await row<{
+    id: string;
+    name: string;
+    slug: string;
+    owner_id: string;
+    follower_count: string | number;
+    is_following: boolean | string;
+  }>(
+    queryable(executor),
+    sql`
+      select pu.id, pu.name, pu.slug, pu.owner_id,
+             (select count(*)::int from publication_follows f where f.publication_id = pu.id) as follower_count,
+             exists (
+               select 1 from publication_follows f
+               where f.publication_id = pu.id and f.follower_user_id = ${actorId ?? ""}
+             ) as is_following
+      from publications pu
+      where pu.id = ${publicationId}::uuid
+    `,
+  );
+  if (!found) throw notFound();
+  return {
+    id: found.id,
+    name: found.name,
+    slug: found.slug,
+    ownerId: found.owner_id,
+    followerCount: toNumber(found.follower_count),
+    isFollowing: found.is_following === true || found.is_following === "true",
+  };
+}
+
 const FEED_TABS: readonly FeedTab[] = ["for_you", "following", "latest"];
 
 export function parseFeedTab(value: string | undefined): FeedTab {
@@ -178,7 +229,7 @@ export async function getReaderPreferences(
   executor: Executor,
   userId: string,
 ): Promise<ReaderPreferencesView> {
-  assertUuid(userId, "User");
+  assertUuid(userId);
   const found = await row<{ topic_slugs: string[] | null; default_tab: FeedTab }>(
     queryable(executor),
     sql`select topic_slugs, default_tab from reader_preferences where user_id = ${userId}`,
@@ -195,7 +246,7 @@ export async function updateReaderPreferences(
   userId: string,
   input: { topicSlugs?: readonly string[]; defaultTab?: FeedTab },
 ): Promise<ReaderPreferencesView> {
-  assertUuid(userId, "User");
+  assertUuid(userId);
   const requested = [...new Set((input.topicSlugs ?? []).map((s) => s.trim().toLowerCase()))];
   if (requested.length > 12) throw validation();
   if (input.defaultTab !== undefined && !FEED_TABS.includes(input.defaultTab)) {
@@ -231,7 +282,7 @@ async function postAccess(
   postId: string,
   actorId: string | null,
 ): Promise<PostAccessRow> {
-  assertUuid(postId, "Post");
+  assertUuid(postId);
   const found = await row<PostAccessRow>(
     queryable(executor),
     sql`
@@ -376,7 +427,7 @@ export async function addComment(
   actorId: string,
   body: string,
 ): Promise<CommentView> {
-  assertUuid(actorId, "User");
+  assertUuid(actorId);
   const post = await postAccess(executor, postId, actorId);
   if (!(await mayReadFull(executor, post, actorId))) {
     throw forbidden();
@@ -416,8 +467,8 @@ export async function deleteComment(
   commentId: string,
   actorId: string,
 ): Promise<{ deleted: true }> {
-  assertUuid(actorId, "User");
-  assertUuid(commentId, "Comment");
+  assertUuid(actorId);
+  assertUuid(commentId);
   const post = await postAccess(executor, postId, actorId);
   const comment = await row<{ author_user_id: string }>(
     queryable(executor),
@@ -518,8 +569,8 @@ export async function updatePostVisibility(
   actorId: string,
   visibility: Visibility,
 ): Promise<{ id: string; visibility: Visibility }> {
-  assertUuid(postId, "Post");
-  assertUuid(actorId, "User");
+  assertUuid(postId);
+  assertUuid(actorId);
   const updated = await row<{ id: string; visibility: Visibility }>(
     queryable(executor),
     sql`
@@ -539,7 +590,7 @@ export async function updatePublicationDefaultVisibility(
   ownerId: string,
   visibility: Visibility,
 ): Promise<{ defaultVisibility: Visibility }> {
-  assertUuid(ownerId, "User");
+  assertUuid(ownerId);
   const updated = await row<{ default_visibility: Visibility }>(
     queryable(executor),
     sql`
@@ -560,6 +611,8 @@ export async function getFeed(
     topic?: string;
     limit: number;
     cursor?: string;
+    /** Server-only filter used by `/p/[handle]`; never exposed as a query param. */
+    publicationId?: string;
   },
 ): Promise<{ posts: readonly FeedPostView[]; nextCursor: string | null }> {
   const limit = Math.min(Math.max(1, Math.trunc(options.limit)), 50);
@@ -610,6 +663,7 @@ export async function getFeed(
         join post_revisions r on r.id = p.published_revision_id
         where p.status = 'published' and p.deleted_at is null
           and ${scopeClause}
+          and ${options.publicationId ? sql`p.publication_id = ${options.publicationId}::uuid` : sql`true`}
           and ${cursorClause(options.cursor)}
         order by p.published_at desc, p.id desc
         limit ${limit + 1}

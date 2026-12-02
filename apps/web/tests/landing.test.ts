@@ -393,7 +393,7 @@ describe("Shared Shell & Public Reading Routes", () => {
     }
   });
 
-  it("/topics, /topics/[slug], /search, /p/[handle], and /p/[handle]/[slug] use Shared Shell and Ink & Paper tokens", () => {
+  it("/topics, /topics/[slug], /search, /p/[handle], and /p/[handle]/[slug] use the shared reader chrome and Ink & Paper tokens", () => {
     for (const [label, src] of [
       ["/topics", topicsSrc],
       ["/topics/[slug]", topicDetailSrc],
@@ -401,14 +401,20 @@ describe("Shared Shell & Public Reading Routes", () => {
       ["/p/[handle]", pubHandleSrc],
       ["/p/[handle]/[slug]", pubPostSrc],
     ] as const) {
-      expect(src, `${label} must render SiteShell`).toContain("<SiteShell");
+      // WP9: signed-in readers get WorkspaceShell, guests keep SiteShell; the
+      // switch lives in ReaderChrome (or an equivalent server-side branch).
+      expect(
+        src.includes("<SiteShell") ||
+          src.includes("<WorkspaceShell") ||
+          src.includes("<ReaderChrome"),
+        `${label} must render a reader shell`,
+      ).toBe(true);
       expect(src, `${label} must provide id="main-content"`).toContain('id="main-content"');
       expect(src, `${label} must not use broken dark:border-zinc-800`).not.toContain("dark:border-zinc-800");
       expect(cssSrc, `${label} must use token colors`).toContain("var(--border-hairline)");
     }
     expect(pubHandleSrc).toContain('href="/"');
     expect(pubHandleSrc).toContain('href="/topics"');
-    expect(pubPostSrc).toContain('href="/"');
     expect(pubPostSrc).toContain("editorial-reading");
     expect(pubPostSrc).toContain("<EditorialFontReady");
   });

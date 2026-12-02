@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { SiteShell } from "@/components/site-shell";
+import { ReaderChrome } from "@/components/reader-chrome";
 import { withPublicDbTimeout } from "@/modules/search";
 import { listTopics } from "@/modules/topics";
 
@@ -78,16 +78,24 @@ async function TopicsDirectoryView() {
 
 export default function TopicsPage() {
   return (
-    <SiteShell activePath="/topics">
-      <Suspense
-        fallback={
-          <main id="main-content" className="mx-auto px-6 py-12" style={PAGE_STYLE}>
-            <p className="topics-empty">Loading topics...</p>
-          </main>
-        }
-      >
-        <TopicsDirectoryView />
-      </Suspense>
-    </SiteShell>
+    <Suspense
+      fallback={
+        <main id="main-content" className="mx-auto px-6 py-12" style={PAGE_STYLE}>
+          <p className="topics-empty">Loading topics...</p>
+        </main>
+      }
+    >
+      <ReaderChrome activePath="/topics">
+        <Suspense
+          fallback={
+            <main id="main-content" className="mx-auto px-6 py-12" style={PAGE_STYLE}>
+              <p className="topics-empty">Loading topics...</p>
+            </main>
+          }
+        >
+          <TopicsDirectoryView />
+        </Suspense>
+      </ReaderChrome>
+    </Suspense>
   );
 }

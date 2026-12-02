@@ -2,8 +2,17 @@
  * Client-safe helpers for auth forms. Never imports @/modules/identity (server-only).
  */
 
-export const MIN_PASSWORD_LENGTH = 8;
+export const MIN_PASSWORD_LENGTH = 10;
 export const MAX_PASSWORD_LENGTH = 128;
+
+/**
+ * Mirrors the server's password-policy reason string
+ * (`modules/identity/password-policy.ts`). The forms show the exact message the
+ * API returns so the two never disagree.
+ */
+export const PASSWORD_POLICY_MESSAGE = `Use at least ${MIN_PASSWORD_LENGTH} characters. Passphrases with spaces are welcome.`;
+export const PASSWORD_HINT =
+  "At least 10 characters — passphrases with spaces work well";
 
 export const RATE_LIMIT_MESSAGE = "Too many attempts. Try again in a few minutes.";
 export const EMAIL_FAILED_MESSAGE = "We could not send the email. Try again shortly.";
@@ -126,7 +135,7 @@ export async function parseAuthError(
   if (rawCode.includes("PASSWORD") || /password/i.test(rawMessage)) {
     if (response.status === 400 || response.status === 422 || rawCode === "VALIDATION_ERROR") {
       return {
-        message: "Choose a password between 8 and 128 characters.",
+        message: rawMessage.length > 0 ? rawMessage : PASSWORD_POLICY_MESSAGE,
         code: rawCode || "VALIDATION_ERROR",
       };
     }

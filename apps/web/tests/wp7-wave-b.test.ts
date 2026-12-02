@@ -136,12 +136,12 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
 
     expect(html).toContain("workspace-shell");
     expect(html).toContain("workspace-sidebar");
+    expect(html).toContain('href="/feed"');
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain('href="/topics"');
     expect(html).toContain('href="/search"');
     expect(html).toContain('href="/settings/privacy"');
-    expect(html).toContain("Browse topics");
-    expect(html).toContain("New story");
+    expect(html).toContain("New post");
     expect(html).not.toContain("data-motion-toggle");
     expect(html).not.toContain('href="/history"');
     expect(html).not.toContain("inkwellio.example");
@@ -152,7 +152,7 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     );
     const headerBlock = shellSrc.slice(0, shellSrc.indexOf("<aside"));
     expect(headerBlock).not.toContain("data-motion-toggle");
-    expect(shellSrc).toContain("aria-label=\"Workspace navigation\"");
+    expect(shellSrc).toContain('aria-label="App navigation"');
     expect(shellSrc).toContain('href={`/@${encodeURIComponent(publication.slug)}`}');
     expect(shellSrc).toContain("setDrawerOpen(false)");
     expect(shellSrc).toContain('event.key === "Escape"');
@@ -344,7 +344,7 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(clientSrc).toContain("/api/account/erasure/confirm");
     expect(clientSrc).toContain("/api/auth/sign-out");
     expect(clientSrc).toContain("requestAccountExportDownload");
-    expect(clientSrc).not.toMatch(/\/api\/publications\/[^/]+\s*method:\s*["'](PATCH|PUT)/i);
+    expect(clientSrc).not.toMatch(/\/api\/publications\/(?!me\b)[^/]+\s*[`'"]?\s*,\s*\{\s*method:\s*["'](PATCH|PUT)/i);
 
     const html = renderToStaticMarkup(
       createElement(SettingsPrivacyClient, {
@@ -359,6 +359,9 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
           name: "Pitch Notes",
         },
         postCounts: { draft: 2, published: 3, deleted: 1 },
+        preferences: { topicSlugs: ["tactics"], defaultTab: "for_you" },
+        topics: [{ slug: "tactics", name: "Tactics" }],
+        publicationVisibility: "public",
       }),
     );
 

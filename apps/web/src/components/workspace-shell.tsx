@@ -5,12 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InkwellioLogo, SquircleClipDef, ThemeToggle } from "@inkwellio/ui";
 import { requestJson } from "./studio/api";
-import { SessionNavActions } from "./session-nav-actions";
 
 export type WorkspacePath =
+  | "/feed"
+  | "/topics"
+  | "/search"
   | "/dashboard"
   | "/studio"
   | "/settings/privacy";
+
+export type DashboardFilter = "all" | "draft" | "published" | "deleted";
 
 interface WorkspacePublication {
   readonly id: string;
@@ -18,29 +22,48 @@ interface WorkspacePublication {
   readonly name: string;
 }
 
-const PRIMARY_NAV = [
-  { label: "Posts", href: "/dashboard" as const },
+const READING_NAV = [
+  { label: "Feed", href: "/feed" as const },
+  { label: "Topics", href: "/topics" as const },
+  { label: "Search", href: "/search" as const },
 ] as const;
 
+const WRITING_FILTERS: ReadonlyArray<{
+  readonly label: string;
+  readonly value: DashboardFilter;
+}> = [
+  { label: "All", value: "all" },
+  { label: "Drafts", value: "draft" },
+  { label: "Published", value: "published" },
+  { label: "Trash", value: "deleted" },
+];
+
+const FOCUS_RING =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
+
 /**
- * Signed-in publishing shell.
+ * Signed-in app shell (WP9 Step 2).
  *
- * Desktop: a 248px sticky sidebar plus a fluid workspace canvas. Mobile: a
- * sticky top bar with an Escape-dismissible drawer. Every destination is a real
- * route; the publication badge and "New story" action read live data from the
- * publications/posts APIs rather than inventing workspace state.
+ * One 240px sticky sidebar for every signed-in surface: Reading (feed, topics,
+ * search) and Writing (dashboard + quiet status filters, settings). Mobile gets
+ * a 60px sticky top bar and an Escape-dismissible drawer. Every destination is
+ * a real route; the publication badge reads live data from `/api/publications`.
+ * There are no marketing links in this shell.
  */
 export function WorkspaceShell({
   activePath,
+  activeFilter,
   children,
 }: {
   readonly activePath?: WorkspacePath;
+  readonly activeFilter?: DashboardFilter;
   readonly children?: ReactNode;
 }) {
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [publication, setPublication] = useState<WorkspacePublication | null>(null);
   const [creating, setCreating] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const drawerToggleRef = useRef<HTMLButtonElement>(null);
 
@@ -69,7 +92,7 @@ export function WorkspaceShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen]);
 
-  async function createStory() {
+  async function createPost() {
     if (creating) return;
     setCreating(true);
     setNotice(null);
@@ -99,7 +122,7 @@ export function WorkspaceShell({
     setCreating(false);
 
     if (!created.ok) {
-      setNotice("Could not start a new story. Try again from Posts.");
+      setNotice("Could not start a new post. Try again from the dashboard.");
       return;
     }
 
@@ -107,8 +130,28 @@ export function WorkspaceShell({
     router.push(`/studio/${encodeURIComponent(created.data.id)}`);
   }
 
-  const postsActive =
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/sign-out", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+      });
+    } catch {
+      // A missing network still ends the local session below.
+    } finally {
+      setSigningOut(false);
+      router.push("/sign-in");
+      router.refresh();
+    }
+  }
+
+  const writingActive =
     activePath === "/dashboard" || activePath === "/studio";
+
+  const closeDrawer = () => setDrawerOpen(false);
 
   return (
     <>
@@ -125,7 +168,7 @@ export function WorkspaceShell({
             className="workspace-icon-btn"
             aria-expanded={drawerOpen}
             aria-controls="workspace-sidebar"
-            aria-label={drawerOpen ? "Close workspace menu" : "Open workspace menu"}
+            aria-label={drawerOpen ? "Close app menu" : "Open app menu"}
             onClick={() => setDrawerOpen((open) => !open)}
           >
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -138,19 +181,15 @@ export function WorkspaceShell({
             </svg>
           </button>
 
-          <Link href="/" className="workspace-topbar-brand" aria-label="Inkwellio home">
+          <Link
+            href="/feed"
+            className="workspace-topbar-brand"
+            aria-label="Inkwellio feed"
+            onClick={closeDrawer}
+          >
             <InkwellioLogo size={20} />
             <span>Inkwellio</span>
           </Link>
-
-          <button
-            type="button"
-            className="workspace-topbar-new"
-            onClick={() => void createStory()}
-            disabled={creating}
-          >
-            {creating ? "Starting..." : "New story"}
-          </button>
         </header>
 
         <div className="workspace-shell-body">
@@ -158,18 +197,21 @@ export function WorkspaceShell({
             id="workspace-sidebar"
             className="workspace-sidebar"
             data-open={drawerOpen ? "true" : "false"}
-            aria-label="Workspace"
+            aria-label="App"
           >
             <div className="workspace-sidebar-head">
-              <Link href="/" className="workspace-brand" aria-label="Inkwellio home">
+              <Link href="/feed" className="workspace-brand" aria-label="Inkwellio feed">
                 <InkwellioLogo size={22} />
                 <span>Inkwellio</span>
               </Link>
               {publication !== null ? (
-                <div className="workspace-pub-badge">
+                <Link
+                  href={`/@${encodeURIComponent(publication.slug)}`}
+                  className="workspace-pub-badge workspace-pub-badge-link"
+                >
                   <span className="workspace-pub-name">{publication.name}</span>
                   <span className="workspace-pub-handle">@{publication.slug}</span>
-                </div>
+                </Link>
               ) : (
                 <div className="workspace-pub-badge">
                   <span className="workspace-pub-name">Your publication</span>
@@ -178,73 +220,91 @@ export function WorkspaceShell({
               )}
             </div>
 
-            <nav className="workspace-nav" aria-label="Workspace navigation">
+            <nav className="workspace-nav" aria-label="App navigation">
+              <p className="workspace-nav-label">Reading</p>
               <ul className="workspace-nav-list">
-                {PRIMARY_NAV.map((item) => (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      className="workspace-nav-link"
-                      data-active={postsActive ? "true" : undefined}
-                      aria-current={postsActive ? "page" : undefined}
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
+                {READING_NAV.map((item) => {
+                  const isActive = activePath === item.href;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="workspace-nav-link"
+                        data-active={isActive ? "true" : undefined}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={closeDrawer}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
 
-              <button
-                type="button"
-                className="workspace-new-story"
-                onClick={() => void createStory()}
-                disabled={creating}
+              <p className="workspace-nav-label">Writing</p>
+              <ul className="workspace-nav-list">
+                <li>
+                  <Link
+                    href="/dashboard"
+                    className="workspace-nav-link"
+                    data-active={writingActive ? "true" : undefined}
+                    aria-current={writingActive ? "page" : undefined}
+                    onClick={closeDrawer}
+                  >
+                    Dashboard
+                  </Link>
+                </li>
+              </ul>
+
+              <ul
+                className="workspace-filter-list"
+                aria-label="Filter your posts"
               >
-                {creating ? "Starting..." : "New story"}
-              </button>
+                {WRITING_FILTERS.map((filter) => {
+                  const isActive =
+                    writingActive && activeFilter === filter.value;
+                  return (
+                    <li key={filter.value}>
+                      <Link
+                        href={`/dashboard?filter=${filter.value}`}
+                        className="workspace-filter-link"
+                        data-active={isActive ? "true" : undefined}
+                        aria-current={isActive ? "true" : undefined}
+                        onClick={closeDrawer}
+                      >
+                        {filter.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
 
               <ul className="workspace-nav-list">
                 <li>
                   <Link
                     href="/settings/privacy"
                     className="workspace-nav-link"
-                    data-active={activePath === "/settings/privacy" ? "true" : undefined}
-                    aria-current={activePath === "/settings/privacy" ? "page" : undefined}
+                    data-active={
+                      activePath === "/settings/privacy" ? "true" : undefined
+                    }
+                    aria-current={
+                      activePath === "/settings/privacy" ? "page" : undefined
+                    }
+                    onClick={closeDrawer}
                   >
                     Settings
                   </Link>
                 </li>
               </ul>
 
-              <p className="workspace-nav-label">Public</p>
-              <ul className="workspace-nav-list">
-                {publication !== null ? (
-                  <li>
-                    <Link
-                      href={`/@${encodeURIComponent(publication.slug)}`}
-                      className="workspace-nav-link"
-                    >
-                      View publication
-                    </Link>
-                  </li>
-                ) : (
-                  <li>
-                    <span className="workspace-nav-link workspace-nav-link-muted">
-                      View publication
-                    </span>
-                  </li>
-                )}
-                <li>
-                  <Link href="/topics" className="workspace-nav-link">
-                    Browse topics
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/search" className="workspace-nav-link">
-                    Search
-                  </Link>
-                </li>
-              </ul>
+              <button
+                type="button"
+                className="workspace-new-post"
+                onClick={() => void createPost()}
+                disabled={creating}
+              >
+                {creating ? "Starting…" : "New post"}
+              </button>
             </nav>
 
             {notice !== null ? (
@@ -256,8 +316,16 @@ export function WorkspaceShell({
             <footer className="workspace-sidebar-footer">
               <div className="workspace-sidebar-utilities">
                 <ThemeToggle />
+                <span className="workspace-sidebar-utility-label">Theme</span>
               </div>
-              <SessionNavActions initialSignedIn inWorkspace />
+              <button
+                type="button"
+                className={`workspace-signout ${FOCUS_RING}`}
+                onClick={() => void signOut()}
+                disabled={signingOut}
+              >
+                {signingOut ? "Signing out…" : "Sign out"}
+              </button>
             </footer>
           </aside>
 
@@ -265,8 +333,8 @@ export function WorkspaceShell({
             <button
               type="button"
               className="workspace-drawer-scrim"
-              aria-label="Close workspace menu"
-              onClick={() => setDrawerOpen(false)}
+              aria-label="Close app menu"
+              onClick={closeDrawer}
             />
           ) : null}
 
