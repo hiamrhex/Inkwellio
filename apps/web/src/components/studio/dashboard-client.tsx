@@ -21,6 +21,7 @@ export interface DashboardPublication {
 export interface DashboardClientProps {
   readonly publication: DashboardPublication | null;
   readonly initialPosts: readonly DashboardPostSummary[];
+  readonly initialFilter?: FilterTab;
 }
 
 type FilterTab = "all" | "draft" | "published" | "deleted";
@@ -42,13 +43,14 @@ const TAB_LABELS: ReadonlyArray<{ readonly key: FilterTab; readonly label: strin
 export function DashboardClient({
   publication: initialPublication,
   initialPosts,
+  initialFilter = "draft",
 }: DashboardClientProps) {
   const router = useRouter();
   const [publication, setPublication] = useState<DashboardPublication | null>(
     initialPublication,
   );
   const [posts, setPosts] = useState<readonly DashboardPostSummary[]>(initialPosts);
-  const [activeTab, setActiveTab] = useState<FilterTab>("draft");
+  const [activeTab, setActiveTab] = useState<FilterTab>(initialFilter);
   const [pubName, setPubName] = useState("");
   const [pubSlug, setPubSlug] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);

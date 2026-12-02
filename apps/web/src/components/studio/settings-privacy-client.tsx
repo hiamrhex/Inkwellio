@@ -9,6 +9,10 @@ import {
   requestJson,
   type ApiFailure,
 } from "./api";
+import {
+  FEED_TABS,
+  type FeedTabDto,
+} from "@/components/feed/feed-types";
 import type { StudioSession } from "./server-data";
 
 export interface SettingsPublicationSummary {
@@ -25,6 +29,15 @@ export interface SettingsPrivacyClientProps {
     readonly published: number;
     readonly deleted: number;
   };
+  readonly preferences: {
+    readonly topicSlugs: readonly string[];
+    readonly defaultTab: FeedTabDto;
+  };
+  readonly topics: readonly {
+    readonly slug: string;
+    readonly name: string;
+  }[];
+  readonly publicationVisibility: "public" | "followers_only" | null;
 }
 
 interface NoticeState {
@@ -36,11 +49,27 @@ export function SettingsPrivacyClient({
   session,
   publication,
   postCounts,
+  preferences,
+  topics,
+  publicationVisibility,
 }: SettingsPrivacyClientProps) {
   const router = useRouter();
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
   const [notice, setNotice] = useState<NoticeState | null>(null);
+
+  const [topicSlugs, setTopicSlugs] = useState<readonly string[]>(
+    preferences.topicSlugs,
+  );
+  const [defaultTab, setDefaultTab] = useState<FeedTabDto>(preferences.defaultTab);
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [preferencesSaved, setPreferencesSaved] = useState(false);
+
+  const [audience, setAudience] = useState<"public" | "followers_only">(
+    publicationVisibility ?? "public",
+  );
+  const [savingAudience, setSavingAudience] = useState(false);
+  const [audienceSaved, setAudienceSaved] = useState(false);
 
   const [erasureStep, setErasureStep] = useState<"request" | "confirm" | "erased">("request");
   const [password, setPassword] = useState("");
@@ -183,6 +212,52 @@ export function SettingsPrivacyClient({
     router.refresh();
   }
 
+  async function handleSavePreferences(): Promise<void> {
+    if (savingPreferences || cooldownSeconds > 0) return;
+    setSavingPreferences(true);
+    setPreferencesSaved(false);
+    setNotice(null);
+
+    const res = await requestJson<{
+      topicSlugs: string[];
+      defaultTab: FeedTabDto;
+    }>("/api/feed/preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ topicSlugs, defaultTab }),
+    });
+
+    setSavingPreferences(false);
+    if (!res.ok) {
+      reportFailure(res);
+      return;
+    }
+    setTopicSlugs(res.data.topicSlugs);
+    setDefaultTab(res.data.defaultTab);
+    setPreferencesSaved(true);
+  }
+
+  async function handleSaveAudience(): Promise<void> {
+    if (savingAudience || cooldownSeconds > 0) return;
+    setSavingAudience(true);
+    setAudienceSaved(false);
+    setNotice(null);
+
+    const res = await requestJson<{
+      defaultVisibility: "public" | "followers_only";
+    }>("/api/publications/me", {
+      method: "PATCH",
+      body: JSON.stringify({ defaultVisibility: audience }),
+    });
+
+    setSavingAudience(false);
+    if (!res.ok) {
+      reportFailure(res);
+      return;
+    }
+    setAudience(res.data.defaultVisibility);
+    setAudienceSaved(true);
+  }
+
   const actionsLocked = busyAction !== null || cooldownSeconds > 0;
 
   if (erasureStep === "erased") {
@@ -279,6 +354,214 @@ export function SettingsPrivacyClient({
           >
             {notice.message}
           </div>
+        ) : null}
+
+        <section
+          aria-labelledby="reading-feed-heading"
+          className="flex flex-col gap-5 rounded-xl border p-6"
+          style={{
+            backgroundColor: "var(--bg-surface1)",
+            borderColor: "var(--border-hairline)",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          <div>
+            <h2 id="reading-feed-heading" className="text-base font-semibold">
+              Reading feed
+            </h2>
+            <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
+              Choose the topics and the tab your feed opens on. You can change
+              this any time from the feed itself.
+            </p>
+          </div>
+
+          <fieldset className="border-0 p-0">
+            <legend className="text-sm font-medium">Topics</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {topics.length === 0 ? (
+                <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+                  No topics are available yet.
+                </p>
+              ) : (
+                topics.map((topic) => {
+                  const checked = topicSlugs.includes(topic.slug);
+                  return (
+                    <label
+                      key={topic.slug}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3 text-sm"
+                      style={{
+                        borderColor: checked
+                          ? "var(--status-live)"
+                          : "var(--border-hairline)",
+                        color: "var(--text-primary)",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          setPreferencesSaved(false);
+                          setTopicSlugs((current) =>
+                            current.includes(topic.slug)
+                              ? current.filter((slug) => slug !== topic.slug)
+                              : [...current, topic.slug],
+                          );
+                        }}
+                        style={{ accentColor: "var(--status-live)" }}
+                      />
+                      <span>{topic.name}</span>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+          </fieldset>
+
+          <fieldset className="border-0 p-0">
+            <legend className="text-sm font-medium">Default tab</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {FEED_TABS.map((tab) => (
+                <label
+                  key={tab.key}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3 text-sm"
+                  style={{
+                    borderColor:
+                      defaultTab === tab.key
+                        ? "var(--status-live)"
+                        : "var(--border-hairline)",
+                    color: "var(--text-primary)",
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="default-tab"
+                    value={tab.key}
+                    checked={defaultTab === tab.key}
+                    onChange={() => {
+                      setPreferencesSaved(false);
+                      setDefaultTab(tab.key);
+                    }}
+                    style={{ accentColor: "var(--status-live)" }}
+                  />
+                  <span>{tab.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void handleSavePreferences()}
+              disabled={savingPreferences || actionsLocked}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md px-5 py-2.5 text-sm font-medium"
+              style={{
+                backgroundColor: "var(--btn-primary-bg)",
+                color: "var(--btn-primary-text)",
+                opacity: savingPreferences || actionsLocked ? 0.6 : 1,
+              }}
+            >
+              {savingPreferences ? "Saving…" : "Save feed settings"}
+            </button>
+            {preferencesSaved ? (
+              <span
+                role="status"
+                className="font-mono text-xs"
+                style={{ color: "var(--status-live)" }}
+              >
+                Saved
+              </span>
+            ) : null}
+          </div>
+        </section>
+
+        {publication ? (
+          <section
+            aria-labelledby="publication-audience-heading"
+            className="flex flex-col gap-5 rounded-xl border p-6"
+            style={{
+              backgroundColor: "var(--bg-surface1)",
+              borderColor: "var(--border-hairline)",
+              boxShadow: "var(--shadow-card)",
+            }}
+          >
+            <div>
+              <h2 id="publication-audience-heading" className="text-base font-semibold">
+                Publication audience
+              </h2>
+              <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
+                The default for new posts on {publication.name}. Existing posts
+                keep their own setting.
+              </p>
+            </div>
+
+            <fieldset className="flex flex-col gap-3 border-0 p-0">
+              <legend className="sr-only">Default publication audience</legend>
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="radio"
+                  name="publication-audience"
+                  value="public"
+                  checked={audience === "public"}
+                  onChange={() => {
+                    setAudienceSaved(false);
+                    setAudience("public");
+                  }}
+                  style={{ accentColor: "var(--status-live)", marginTop: 3 }}
+                />
+                <span>
+                  <span className="font-medium">Public</span>
+                  <span className="block" style={{ color: "var(--text-muted)" }}>
+                    Anyone can read every new post, signed in or not.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="radio"
+                  name="publication-audience"
+                  value="followers_only"
+                  checked={audience === "followers_only"}
+                  onChange={() => {
+                    setAudienceSaved(false);
+                    setAudience("followers_only");
+                  }}
+                  style={{ accentColor: "var(--status-live)", marginTop: 3 }}
+                />
+                <span>
+                  <span className="font-medium">Followers only</span>
+                  <span className="block" style={{ color: "var(--text-muted)" }}>
+                    New posts show a short preview until someone follows you.
+                  </span>
+                </span>
+              </label>
+            </fieldset>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void handleSaveAudience()}
+                disabled={savingAudience || actionsLocked}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md px-5 py-2.5 text-sm font-medium"
+                style={{
+                  backgroundColor: "var(--btn-primary-bg)",
+                  color: "var(--btn-primary-text)",
+                  opacity: savingAudience || actionsLocked ? 0.6 : 1,
+                }}
+              >
+                {savingAudience ? "Saving…" : "Save audience"}
+              </button>
+              {audienceSaved ? (
+                <span
+                  role="status"
+                  className="font-mono text-xs"
+                  style={{ color: "var(--status-live)" }}
+                >
+                  Saved
+                </span>
+              ) : null}
+            </div>
+          </section>
         ) : null}
 
         <section

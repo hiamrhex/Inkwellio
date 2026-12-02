@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { SiteShell } from "@/components/site-shell";
+import { ReaderChrome } from "@/components/reader-chrome";
 import type { FeedCursor } from "@/modules/posts";
 import {
   SEARCH_QUERY_MAX_LENGTH,
@@ -197,16 +197,24 @@ export default function SearchPage({
   }>;
 }) {
   return (
-    <SiteShell activePath="/search">
-      <Suspense
-        fallback={
-          <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
-            <p className="text-[var(--text-muted)]">Loading search...</p>
-          </main>
-        }
-      >
-        <SearchResultsView searchParams={searchParams} />
-      </Suspense>
-    </SiteShell>
+    <Suspense
+      fallback={
+        <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+          <p className="text-[var(--text-muted)]">Loading search...</p>
+        </main>
+      }
+    >
+      <ReaderChrome activePath="/search">
+        <Suspense
+          fallback={
+            <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+              <p className="text-[var(--text-muted)]">Loading search...</p>
+            </main>
+          }
+        >
+          <SearchResultsView searchParams={searchParams} />
+        </Suspense>
+      </ReaderChrome>
+    </Suspense>
   );
 }

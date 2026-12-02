@@ -3,7 +3,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { WorkspaceShell } from "@/components/workspace-shell";
+import {
+  WorkspaceShell,
+  type DashboardFilter,
+} from "@/components/workspace-shell";
 import { DashboardClient } from "@/components/studio/dashboard-client";
 import {
   loadDashboardData,
@@ -14,7 +17,20 @@ export const metadata: Metadata = {
   title: "Writer Dashboard · Inkwellio",
 };
 
-async function DashboardLoader() {
+const FILTERS: ReadonlySet<string> = new Set(["all", "draft", "published", "deleted"]);
+
+function parseFilter(value: string | undefined): DashboardFilter {
+  return value !== undefined && FILTERS.has(value)
+    ? (value as DashboardFilter)
+    : "draft";
+}
+
+async function DashboardLoader({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>;
+}) {
+  const params = await searchParams;
   const actor = await resolveStudioActor(await headers());
   if (actor === null) {
     redirect("/sign-in?next=%2Fdashboard");
@@ -38,14 +54,14 @@ async function DashboardLoader() {
           We could not reach your publication workspace right now. Please try again shortly.
         </p>
         <Link
-          href="/"
+          href="/feed"
           className="inline-flex min-h-[44px] items-center rounded-md border px-4 py-2 text-sm font-medium"
           style={{
             borderColor: "var(--border-hairline)",
             color: "var(--text-primary)",
           }}
         >
-          Back to home
+          Back to feed
         </Link>
       </main>
     );
@@ -55,11 +71,16 @@ async function DashboardLoader() {
     <DashboardClient
       publication={loaded.publication}
       initialPosts={loaded.posts}
+      initialFilter={parseFilter(params.filter)}
     />
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>;
+}) {
   return (
     <WorkspaceShell activePath="/dashboard">
       <Suspense
@@ -76,7 +97,7 @@ export default function DashboardPage() {
           </main>
         }
       >
-        <DashboardLoader />
+        <DashboardLoader searchParams={searchParams} />
       </Suspense>
     </WorkspaceShell>
   );
