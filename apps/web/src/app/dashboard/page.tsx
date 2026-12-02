@@ -22,15 +22,14 @@ const FILTERS: ReadonlySet<string> = new Set(["all", "draft", "published", "dele
 function parseFilter(value: string | undefined): DashboardFilter {
   return value !== undefined && FILTERS.has(value)
     ? (value as DashboardFilter)
-    : "draft";
+    : "all";
 }
 
 async function DashboardLoader({
-  searchParams,
+  filter,
 }: {
-  searchParams: Promise<{ filter?: string }>;
+  filter: DashboardFilter;
 }) {
-  const params = await searchParams;
   const actor = await resolveStudioActor(await headers());
   if (actor === null) {
     redirect("/sign-in?next=%2Fdashboard");
@@ -71,8 +70,23 @@ async function DashboardLoader({
     <DashboardClient
       publication={loaded.publication}
       initialPosts={loaded.posts}
-      initialFilter={parseFilter(params.filter)}
+      initialFilter={filter}
     />
+  );
+}
+
+async function DashboardShellResolver({
+  searchParams,
+}: {
+  searchParams: Promise<{ filter?: string }>;
+}) {
+  const params = await searchParams;
+  const filter = parseFilter(params.filter);
+
+  return (
+    <WorkspaceShell activePath="/dashboard" activeFilter={filter}>
+      <DashboardLoader filter={filter} />
+    </WorkspaceShell>
   );
 }
 
@@ -82,9 +96,9 @@ export default function DashboardPage({
   searchParams: Promise<{ filter?: string }>;
 }) {
   return (
-    <WorkspaceShell activePath="/dashboard">
-      <Suspense
-        fallback={
+    <Suspense
+      fallback={
+        <WorkspaceShell activePath="/dashboard" activeFilter="all">
           <main
             id="main-content"
             className="workspace-main py-12"
@@ -95,10 +109,10 @@ export default function DashboardPage({
           >
             <div className="mx-auto max-w-4xl text-sm">Loading dashboard...</div>
           </main>
-        }
-      >
-        <DashboardLoader searchParams={searchParams} />
-      </Suspense>
-    </WorkspaceShell>
+        </WorkspaceShell>
+      }
+    >
+      <DashboardShellResolver searchParams={searchParams} />
+    </Suspense>
   );
 }

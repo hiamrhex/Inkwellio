@@ -169,10 +169,19 @@ describe("WP6b: Writer Dashboard & Post Studio UI", () => {
     );
     expect(readyHtml).toContain("Pitch Notes");
     expect(readyHtml).toContain("@pitch-notes");
-    expect(readyHtml).toContain("New draft");
+    expect(readyHtml).not.toContain("workspace-header-new");
+    expect(readyHtml).not.toContain("New draft");
     expect(readyHtml).toContain("Pressing Traps");
     expect(readyHtml).toContain('href="/studio/post-1"');
     expect(readyHtml).toContain('href="/@pitch-notes"');
+
+    const emptyPostsHtml = renderToStaticMarkup(
+      createElement(DashboardClient, {
+        publication: { id: "pub-1", slug: "pitch-notes", name: "Pitch Notes" },
+        initialPosts: [],
+      }),
+    );
+    expect(emptyPostsHtml).toContain("Create your first post");
   });
 
   it("renders StudioEditor with labeled fields, Write/Preview toggle, topic chips, and lifecycle buttons", () => {

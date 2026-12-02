@@ -33,6 +33,7 @@ export interface DashboardPostSummary {
   readonly slug: string;
   readonly title: string;
   readonly status: PostStatus;
+  readonly visibility?: Visibility;
   readonly version: number;
   readonly updatedAt: string;
   readonly publishedAt: string | null;
@@ -54,6 +55,7 @@ export type StudioLoadResult =
       readonly postId: string;
       readonly slug: string;
       readonly status: PostStatus;
+      readonly visibility: Visibility;
       readonly version: number;
       readonly title: string;
       readonly bodyMarkdown: string;
@@ -169,6 +171,7 @@ export async function loadDashboardData(
         id: posts.id,
         slug: posts.slug,
         status: posts.status,
+        visibility: posts.visibility,
         publishedAt: posts.publishedAt,
         postUpdatedAt: posts.updatedAt,
         draftTitle: draftState.title,
@@ -188,6 +191,7 @@ export async function loadDashboardData(
         slug: row.slug,
         title: row.draftTitle ?? "",
         status,
+        visibility: row.visibility as Visibility,
         version: row.draftVersion ?? 0,
         updatedAt: updated.toISOString(),
         publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
@@ -225,9 +229,14 @@ export async function loadStudioPostData(
       return { kind: "not_found" };
     }
 
-    const [post, draft, assignedTopics, allTopics] = await Promise.all([
+    const [post, draft, visibilityRows, assignedTopics, allTopics] = await Promise.all([
       getPostById(executor, postId, actor),
       getDraftForOwner(executor, postId, actor),
+      db
+        .select({ visibility: posts.visibility })
+        .from(posts)
+        .where(eq(posts.id, postId))
+        .limit(1),
       db
         .select({
           id: topics.id,
@@ -248,6 +257,7 @@ export async function loadStudioPostData(
       postId: post.id,
       slug: post.slug,
       status: post.status,
+      visibility: (visibilityRows[0]?.visibility ?? "public") as Visibility,
       version: draft.version,
       title: draft.title,
       bodyMarkdown: draft.bodyMarkdown,
