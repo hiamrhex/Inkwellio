@@ -237,7 +237,9 @@ export function FeedView({
     }
   }
 
-  const emptyFollowing = tab === "following" && posts.length === 0 && !loading;
+  const isEmpty = posts.length === 0 && !loading;
+  const emptyFollowing = tab === "following" && isEmpty;
+  const emptyGeneral = isEmpty && !emptyFollowing;
 
   return (
     <main id="main-content" className="feed-main">
@@ -318,6 +320,22 @@ export function FeedView({
           <p className="feed-empty-copy">
             Follow a publication to see its posts, including followers-only work,
             in this tab.
+          </p>
+          <Link href="/topics" className={`feed-empty-link ${FOCUS_RING}`}>
+            Browse topics
+          </Link>
+        </div>
+      ) : null}
+
+      {emptyGeneral ? (
+        <div className="feed-empty">
+          <p className="feed-empty-title">
+            {tab === "for_you" ? "Your feed is quiet" : "No posts yet"}
+          </p>
+          <p className="feed-empty-copy">
+            {tab === "for_you"
+              ? "Follow a publication or pick a few topics in Tune feed to shape this view."
+              : "Nothing has been published yet. Check back soon, or browse topics to find writers."}
           </p>
           <Link href="/topics" className={`feed-empty-link ${FOCUS_RING}`}>
             Browse topics

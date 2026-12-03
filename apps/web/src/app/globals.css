@@ -3255,7 +3255,7 @@ body {
 .workspace-filter-link {
   display: flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 44px;
   padding: 4px 12px;
   border-radius: 6px;
   color: var(--text-faint);
@@ -4492,7 +4492,7 @@ body {
 
 .feed-topic-pill {
   flex: 0 0 auto;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--border-hairline);
   border-radius: 9999px;
@@ -4615,7 +4615,7 @@ body {
 
 .feed-follow {
   margin-left: auto;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--border-hairline);
   border-radius: 9999px;
@@ -4910,4 +4910,350 @@ body {
   margin: 0;
   font-size: 0.75rem;
   color: var(--text-faint);
+}
+
+/* ---------------------------------------------------------------------------
+   Reading surfaces: follow control, follower gate, discussion.
+
+   These classes ship in the Step 3 markup but had no rules, so the browser's
+   native button/textarea defaults were rendering. Everything below uses the
+   Ink & Paper tokens: hairline borders, 44px controls, Instrument Serif for
+   display, Newsreader for prose, IBM Plex Mono for handles and counts.
+   --------------------------------------------------------------------------- */
+
+.follow-button-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.follow-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-hover) ease,
+    border-color var(--duration-hover) ease,
+    color var(--duration-hover) ease;
+}
+
+.follow-button:hover {
+  border-color: var(--rim-edge);
+  background: var(--accent-pinch);
+}
+
+.follow-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.follow-button[data-following="true"] {
+  border-color: transparent;
+  background: var(--bg-surface2);
+  color: var(--text-muted);
+}
+
+.follow-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.follow-button-compact {
+  padding: 0 14px;
+  font-size: 0.8125rem;
+}
+
+.follow-button-link {
+  text-decoration: none;
+}
+
+.follow-count,
+.follow-quiet {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.follow-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #ef4444;
+}
+
+[data-theme="light"] .follow-error {
+  color: #b91c1c;
+}
+
+/* Follower gate */
+
+.post-lock-badge,
+.post-gate-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9999px;
+  background: var(--accent-pinch);
+  color: var(--status-live);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.post-gate {
+  margin-top: 8px;
+}
+
+.post-gate-copy {
+  margin: 0 0 20px;
+  max-width: 60ch;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.post-gate-card {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: clamp(20px, 4vw, 28px);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  background: var(--bg-surface1);
+  box-shadow: var(--shadow-card);
+}
+
+.post-gate-title {
+  margin: 0;
+  max-width: 40ch;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.4vw, 1.5rem);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.post-gate-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-faint);
+}
+
+/* Discussion */
+
+.comments-section {
+  margin-top: clamp(40px, 6vw, 64px);
+  padding-top: clamp(24px, 4vw, 32px);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.comments-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 20px;
+  font-family: var(--font-display);
+  font-size: clamp(1.375rem, 2.4vw, 1.625rem);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.comments-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9999px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+}
+
+.comments-list {
+  display: grid;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.comment {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--wireframe-hairline);
+}
+
+.comment:first-child {
+  padding-top: 0;
+}
+
+.comment-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.comment-author {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.comment-date {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.comment-delete {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: color var(--duration-hover) ease;
+}
+
+.comment-delete:hover {
+  color: var(--text-primary);
+}
+
+.comment-delete:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.comment-body {
+  margin: 6px 0 0;
+  max-width: 68ch;
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  line-height: 1.62;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.comments-empty,
+.comments-note,
+.comments-signin {
+  margin: 16px 0 0;
+  font-family: var(--font-serif);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.comments-signin a {
+  color: var(--text-primary);
+  text-underline-offset: 3px;
+}
+
+.comment-composer {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.comment-label {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.comment-input {
+  width: 100%;
+  min-height: 104px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-surface1);
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.comment-input::placeholder {
+  color: var(--text-faint);
+}
+
+.comment-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.comment-composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.comment-counter {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.comment-submit {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.comment-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.comment-submit:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.comment-error {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: #ef4444;
+}
+
+[data-theme="light"] .comment-error {
+  color: #b91c1c;
 }

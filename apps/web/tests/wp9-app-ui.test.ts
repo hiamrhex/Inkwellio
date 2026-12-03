@@ -30,19 +30,81 @@ function req(input: string, init?: { cookies?: Record<string, string>; headers?:
   return new NextRequest(url, { headers });
 }
 
+/**
+ * The exact name Better Auth issues here: `${securePrefix}${cookiePrefix}.${name}`
+ * with `useSecureCookies: true` and `cookiePrefix: "__Host-"`.
+ */
+const REAL_SESSION_COOKIE = "__Secure-__Host-.session_token";
+
 describe("WP9 Step 2: proxy entry redirect", () => {
-  it("redirects a signed-in visitor from / to /feed", () => {
-    const res = proxy(req("/", { cookies: { "__Host-session_token": "abc" } }));
+  it("redirects a signed-in visitor from / to /feed using the real cookie name", () => {
+    const res = proxy(req("/", { cookies: { [REAL_SESSION_COOKIE]: "abc" } }));
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toContain("/feed");
   });
 
-  it("redirects signed-in /sign-in and /sign-up to /feed", () => {
+  it("redirects signed-in /sign-in and /sign-up, including chunked cookies", () => {
     for (const p of ["/sign-in", "/sign-up"]) {
-      const res = proxy(req(p, { cookies: { "session_token.0": "abc" } }));
-      expect(res.status).toBe(307);
-      expect(res.headers.get("location")).toContain("/feed");
+      for (const name of [REAL_SESSION_COOKIE, `${REAL_SESSION_COOKIE}.0`]) {
+        const res = proxy(req(p, { cookies: { [name]: "abc" } }));
+        expect(res.status).toBe(307);
+        expect(res.headers.get("location")).toContain("/feed");
+      }
     }
+  });
+
+  it("terminates a stale-cookie cycle on the guard's ?next= redirect", () => {
+    const stale = { [REAL_SESSION_COOKIE]: "revoked-token" };
+
+    // 1. A plain entry visit bounces once to /feed.
+    const first = proxy(req("/sign-in", { cookies: stale }));
+    expect(first.status).toBe(307);
+    expect(first.headers.get("location")).toContain("/feed");
+
+    // 2. /feed cannot validate the session, so it redirects to
+    //    /sign-in?next=%2Ffeed. That request must render the form; this is the
+    //    only thing that stops the cycle, and it needs no cookie of its own.
+    const second = proxy(req("/sign-in?next=%2Ffeed", { cookies: stale }));
+    expect(second.status).toBe(200);
+    expect(second.headers.get("location")).toBeNull();
+
+    // 3. Without `next` the same cookie still bounces, which is what makes the
+    //    assertion above meaningful rather than vacuous.
+    const third = proxy(req("/sign-in", { cookies: stale }));
+    expect(third.status).toBe(307);
+  });
+
+  it("requires every sign-in redirect in the app to carry a next target", () => {
+    const roots = [
+      "apps/web/src/app/feed/page.tsx",
+      "apps/web/src/app/dashboard/page.tsx",
+      "apps/web/src/app/settings/privacy/page.tsx",
+      "apps/web/src/app/studio/[postId]/page.tsx",
+    ];
+    for (const rel of roots) {
+      const src = readFileSync(path.join(root, rel), "utf8");
+      const redirects = src.match(/redirect\(\s*[`"]\/sign-in[^`"]*[`"]/g) ?? [];
+      expect(redirects.length, `${rel} has no sign-in redirect`).toBeGreaterThan(0);
+      for (const call of redirects) {
+        expect(call, `${rel} redirects to /sign-in without next=: ${call}`).toContain(
+          "next=",
+        );
+      }
+    }
+  });
+
+  it("renders /sign-in?next=... even with a stale cookie", () => {
+    const res = proxy(
+      req("/sign-in?next=%2Ffeed", { cookies: { [REAL_SESSION_COOKIE]: "revoked" } }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("still redirects a fresh visit to /sign-in with a valid-looking cookie", () => {
+    const res = proxy(req("/sign-in", { cookies: { [REAL_SESSION_COOKIE]: "abc" } }));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toContain("/feed");
   });
 
   it("leaves a guest on / (no redirect)", () => {
@@ -54,7 +116,7 @@ describe("WP9 Step 2: proxy entry redirect", () => {
   it("skips prefetch requests even with a session cookie", () => {
     const res = proxy(
       req("/", {
-        cookies: { "__Host-session_token": "abc" },
+        cookies: { [REAL_SESSION_COOKIE]: "abc" },
         headers: { "next-router-prefetch": "1" },
       }),
     );
@@ -63,18 +125,29 @@ describe("WP9 Step 2: proxy entry redirect", () => {
   });
 
   it("does not touch non-entry paths", () => {
-    const res = proxy(req("/feed", { cookies: { "__Host-session_token": "abc" } }));
+    const res = proxy(req("/feed", { cookies: { [REAL_SESSION_COOKIE]: "abc" } }));
     expect(res.status).toBe(200);
   });
 
-  it("detects prefetch and session cookies", () => {
-    expect(
-      isPrefetch(req("/", { headers: { "next-router-prefetch": "1" } })),
-    ).toBe(true);
+  it("matches only session_token shapes, not sibling auth cookies", () => {
+    expect(isPrefetch(req("/", { headers: { "next-router-prefetch": "1" } }))).toBe(true);
     expect(isPrefetch(req("/"))).toBe(false);
-    expect(hasSessionCookie(req("/", { cookies: { "__Host-session_token": "x" } }))).toBe(
-      true,
-    );
+
+    for (const name of [
+      REAL_SESSION_COOKIE,
+      `${REAL_SESSION_COOKIE}.0`,
+      `${REAL_SESSION_COOKIE}.12`,
+    ]) {
+      expect(hasSessionCookie(req("/", { cookies: { [name]: "x" } }))).toBe(true);
+    }
+    for (const name of [
+      "__Secure-__Host-.session_data",
+      "dont_remember",
+      "not_session_token",
+      "session_token_extra",
+    ]) {
+      expect(hasSessionCookie(req("/", { cookies: { [name]: "x" } }))).toBe(false);
+    }
     expect(hasSessionCookie(req("/"))).toBe(false);
   });
 
@@ -173,6 +246,33 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(html).not.toContain("feed-follow");
   });
 
+  it("renders a helpful empty state for For you and Latest, not only Following", () => {
+    const base = {
+      initialPosts: [],
+      initialNextCursor: null,
+      preferences: { topicSlugs: [], defaultTab: "for_you" as const },
+      topics: [],
+      ownPublicationSlug: null,
+    };
+
+    const forYou = renderToStaticMarkup(
+      createElement(FeedView, { ...base, initialTab: "for_you" as const }),
+    );
+    expect(forYou).toContain("Your feed is quiet");
+    expect(forYou).toContain("Tune feed");
+
+    const latest = renderToStaticMarkup(
+      createElement(FeedView, { ...base, initialTab: "latest" as const }),
+    );
+    expect(latest).toContain("No posts yet");
+    expect(latest).toContain("Browse topics");
+
+    const following = renderToStaticMarkup(
+      createElement(FeedView, { ...base, initialTab: "following" as const }),
+    );
+    expect(following).toContain("Nothing here yet");
+  });
+
   it("renders comments as escaped text with a 2000-char composer", () => {
     const html = renderToStaticMarkup(
       createElement(CommentsSection, {
@@ -247,5 +347,56 @@ describe("WP9 Step 2: sign-up / reset surface the exact server password message"
   it("reset renders the policy hint", () => {
     const html = renderToStaticMarkup(createElement(ResetPasswordForm, { token: "tok" }));
     expect(html).toContain(PASSWORD_HINT);
+  });
+});
+describe("WP9 reading surfaces: classes are styled and controls meet the 44px target", () => {
+  const css = readFileSync(path.join(root, "apps/web/src/app/globals.css"), "utf8");
+
+  it("has a rule for every follow / gate / discussion class the components render", () => {
+    const sources = [
+      "apps/web/src/components/follow-button.tsx",
+      "apps/web/src/components/comments/comments-section.tsx",
+      "apps/web/src/app/p/[handle]/page.tsx",
+      "apps/web/src/app/p/[handle]/[slug]/page.tsx",
+    ].map((rel) => readFileSync(path.join(root, rel), "utf8"));
+
+    const designClass =
+      /(?<![/\w-])(?:follow-[a-z-]+|post-gate[a-z-]*|post-lock-[a-z-]+|comments?-[a-z-]+)/g;
+    const classes = new Set<string>();
+    for (const raw of sources) {
+      // Drop import paths and element ids so only rendered class names remain.
+      const src = raw
+        .replace(/^\s*import .*$/gm, "")
+        .replace(/\b(?:id|htmlFor|aria-labelledby|aria-controls|aria-describedby)="[^"]*"/g, "");
+      for (const match of src.matchAll(designClass)) classes.add(match[0]);
+    }
+
+    // Guard against the Step 3 regression: markup shipped with no rules at all.
+    expect(classes.size).toBeGreaterThan(15);
+    for (const cls of classes) {
+      expect(
+        new RegExp(`\\.${cls}(?![\\w-])`).test(css),
+        `${cls} is rendered but has no rule in globals.css`,
+      ).toBe(true);
+    }
+  });
+
+  it("keeps sidebar filters, feed pills and reading controls at the 44px tap target", () => {
+    const controls = [
+      ".workspace-filter-link",
+      ".feed-topic-pill",
+      ".feed-follow",
+      ".follow-button",
+      ".comment-submit",
+      ".comment-delete",
+    ];
+    for (const selector of controls) {
+      const start = css.indexOf(`${selector} {`);
+      expect(start, `${selector} rule is missing`).toBeGreaterThan(-1);
+      const block = css.slice(start, css.indexOf("}", start));
+      expect(block, `${selector} is below the 44px tap target`).toMatch(
+        /min-height:\s*44px/,
+      );
+    }
   });
 });
