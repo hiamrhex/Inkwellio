@@ -900,6 +900,7 @@ body {
 }
 
 .hero-headline {
+  font-family: var(--font-display);
   font-size: var(--headline-size);
   font-weight: var(--headline-weight);
   letter-spacing: var(--headline-tracking);
