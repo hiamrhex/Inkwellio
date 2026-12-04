@@ -512,4 +512,62 @@ describe.skipIf(!DATABASE_URL)("WP8 Security Break Suite (Real Postgres Attack P
     );
     expect([401, 403, 404]).toContain(replayRes.status);
   });
+
+  it("Layer 32: rate-limits erasure confirmation per IP", async () => {
+    const suffix = `${Date.now()}-l32`;
+    const email = `wp8-erasure-limit-${suffix}@example.com`;
+    const password = "DeleteMeSafely-2026!";
+    const ip = "198.51.100.190";
+
+    const user = await signUpAndSignIn(email, password, "Erasure Limit User", ip);
+
+    let last: Response | undefined;
+    for (let i = 0; i < 6; i += 1) {
+      last = await accountDelete(
+        new NextRequest("http://localhost:3000/api/account", {
+          method: "DELETE",
+          headers: {
+            "content-type": "application/json",
+            cookie: user.cookie,
+            "x-vercel-forwarded-for": ip,
+          },
+          body: JSON.stringify({ token: "not-a-real-erasure-token" }),
+        }),
+      );
+      if (i < 5) expect(last.status).not.toBe(429);
+    }
+
+    expect(last!.status).toBe(429);
+    expect(last!.headers.get("retry-after")).toMatch(/^\d+$/);
+    expect(await last!.json()).toMatchObject({ code: "RATE_LIMITED", status: 429 });
+  });
+
+  it("Layer 32b: rate-limits erasure confirmation per account across rotating IPs", async () => {
+    const suffix = `${Date.now()}-l32b`;
+    const email = `wp8-erasure-account-limit-${suffix}@example.com`;
+    const password = "DeleteMeSafely-2026!";
+
+    const user = await signUpAndSignIn(email, password, "Erasure Account Limit User", "198.51.100.191");
+
+    let last: Response | undefined;
+    for (let i = 0; i < 6; i += 1) {
+      last = await accountDelete(
+        new NextRequest("http://localhost:3000/api/account", {
+          method: "DELETE",
+          headers: {
+            "content-type": "application/json",
+            cookie: user.cookie,
+            // Rotate the trusted IP so only the account bucket can stop it.
+            "x-vercel-forwarded-for": `198.51.100.${200 + i}`,
+          },
+          body: JSON.stringify({ token: "not-a-real-erasure-token" }),
+        }),
+      );
+      if (i < 5) expect(last.status).not.toBe(429);
+    }
+
+    expect(last!.status).toBe(429);
+    expect(last!.headers.get("retry-after")).toMatch(/^\d+$/);
+    expect(await last!.json()).toMatchObject({ code: "RATE_LIMITED", status: 429 });
+  });
 });

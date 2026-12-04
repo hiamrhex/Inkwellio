@@ -183,9 +183,10 @@ export function getAuth() {
      *
      * `handleAuthPost` below is now the single limiter for the sensitive auth
      * paths: per-IP when the IP is trusted, per-email always, and a high-cap
-     * global backstop when it is not. The endpoints it does not guard
-     * (`/get-session`, `/ok`, `/sign-out`, `/verify-email`) are not
-     * credential-guessing surfaces.
+     * global backstop when it is not. `handleAuthGet` applies the same limiter
+     * to `/verify-email`, keying the account dimension on the email inside the
+     * signed token. The remaining unguarded endpoints (`/get-session`, `/ok`,
+     * `/sign-out`) are not credential-guessing surfaces.
      */
     rateLimit: {
       enabled: false,
@@ -380,6 +381,23 @@ export function trackIdentityBackgroundTask(promise: Promise<unknown>): void {
  */
 export async function handleAuthGet(request: Request): Promise<Response> {
   const requestId = requestIdOf(request);
+  const url = new URL(request.url);
+  const subPath = url.pathname.replace(/^\/api\/auth\/?/, "");
+
+  if (subPath === "verify-email") {
+    // The verification link is a signed JWT naming the account. Reading the
+    // email here only builds a bucket key; Better Auth still verifies the
+    // signature, so a forged token is merely limited, never accepted.
+    const decision = await rateLimitAuth(
+      "auth:verify-email",
+      { headers: request.headers, email: emailFromVerificationToken(url) },
+      { max: 5, windowSeconds: 600 },
+    );
+    if (!decision.allowed) {
+      return limitResponse(decision, requestId);
+    }
+  }
+
   try {
     return await getAuth().handler(request);
   } catch (error) {
@@ -390,6 +408,26 @@ export async function handleAuthGet(request: Request): Promise<Response> {
     });
     const mapped = mapAuthError(error, requestId);
     return Response.json(mapped, { status: mapped.status, headers: NO_STORE_HEADERS });
+  }
+}
+
+/**
+ * Best-effort email claim from a verify-email token, used only as a rate-limit
+ * bucket key. Any parse failure yields `undefined`, which leaves the per-IP
+ * dimension in force.
+ */
+function emailFromVerificationToken(url: URL): string | undefined {
+  const token = url.searchParams.get("token");
+  if (!token) return undefined;
+  const payloadSegment = token.split(".")[1];
+  if (!payloadSegment) return undefined;
+  try {
+    const payload = JSON.parse(
+      Buffer.from(payloadSegment, "base64url").toString("utf8"),
+    ) as { email?: unknown };
+    return typeof payload.email === "string" ? payload.email : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -623,6 +661,7 @@ export async function handleErasureConfirmPost(
 
   const session = await getAuth().api.getSession({ headers: request.headers });
   const userId = session?.user?.id;
+  const userEmail = session?.user?.email;
   if (!userId) {
     return Response.json(
       { code: "UNAUTHORIZED", message: "Authentication required" },
@@ -633,6 +672,17 @@ export async function handleErasureConfirmPost(
   const actor: Actor = { type: "user", id: userId, role: "user" };
   if (!authorize(actor, "delete_account", { type: "account", action: "delete", userId })) {
     return Response.json(toPublicError(new ForbiddenError("Forbidden"), requestId), { status: 403 });
+  }
+
+  // Bounds token guessing: per trusted IP, and per account so rotating the IP
+  // header does not reset the budget for one session.
+  const limit = await rateLimitAuth(
+    "account_erasure_confirm",
+    { ip, email: userEmail },
+    { max: 5, windowSeconds: 600 },
+  );
+  if (!limit.allowed) {
+    return limitResponse(limit, requestId);
   }
 
   let token = "";
