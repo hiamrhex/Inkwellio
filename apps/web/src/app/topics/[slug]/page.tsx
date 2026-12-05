@@ -23,29 +23,30 @@ const FOCUS_RING =
 
 function Breadcrumb({ topicName }: { topicName?: string }) {
   return (
-    <nav
-      aria-label="Breadcrumb"
-      className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-muted)]"
-    >
+    <nav aria-label="Breadcrumb" className="publication-breadcrumb">
       <Link
         href="/"
         prefetch={false}
-        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
+        className={`publication-breadcrumb-link ${FOCUS_RING}`}
       >
         Home
       </Link>
-      <span aria-hidden="true">/</span>
+      <span className="publication-breadcrumb-sep" aria-hidden="true">
+        /
+      </span>
       <Link
         href="/topics"
         prefetch={false}
-        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
+        className={`publication-breadcrumb-link ${FOCUS_RING}`}
       >
         Topics
       </Link>
       {topicName ? (
         <>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page" className="text-[var(--text-primary)]">
+          <span className="publication-breadcrumb-sep" aria-hidden="true">
+            /
+          </span>
+          <span aria-current="page" className="publication-breadcrumb-current">
             {topicName}
           </span>
         </>

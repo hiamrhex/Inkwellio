@@ -80,25 +80,30 @@ async function PostArticleView({
   const content = (
     <main id="main-content" style={PAGE_STYLE}>
       <EditorialFontReady />
-      <nav
-        aria-label="Breadcrumb"
-        className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-muted)]"
-      >
+      <nav aria-label="Breadcrumb" className="publication-breadcrumb">
         <Link
           href={session === null ? "/" : "/feed"}
           prefetch={false}
-          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
+          className={`publication-breadcrumb-link ${FOCUS_RING}`}
         >
           Home
         </Link>
-        <span aria-hidden="true">/</span>
+        <span className="publication-breadcrumb-sep" aria-hidden="true">
+          /
+        </span>
         <Link
           href={`/@${encodeURIComponent(publication.slug)}`}
           prefetch={false}
-          className={`inline-flex min-h-[44px] items-center px-2 text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
+          className={`publication-breadcrumb-link ${FOCUS_RING}`}
         >
           @{publication.slug}
         </Link>
+        <span className="publication-breadcrumb-sep" aria-hidden="true">
+          /
+        </span>
+        <span aria-current="page" className="publication-breadcrumb-current">
+          {post.title}
+        </span>
       </nav>
 
       <article>

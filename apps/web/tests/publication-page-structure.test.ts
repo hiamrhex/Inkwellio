@@ -128,3 +128,86 @@ describe("post list is hairline-separated, not boxed", () => {
     expect(title).toContain("min-height: 44px");
   });
 });
+
+/**
+ * The shared breadcrumb system (principles.md section 8) is not publication-only:
+ * /search, /topics/[slug] and /p/[handle]/[slug] must use the same four classes
+ * instead of their own inline rows. Each route keeps its own trail; only the
+ * last item is the emphasized, non-interactive current item.
+ */
+
+const searchRoute = source("../src/app/search/page.tsx");
+const topicRoute = source("../src/app/topics/[slug]/page.tsx");
+const postRoute = source("../src/app/p/[handle]/[slug]/page.tsx");
+
+function breadcrumbMarkup(src: string): string {
+  const anchor = src.indexOf('className="publication-breadcrumb"');
+  if (anchor === -1) return "";
+  const start = src.lastIndexOf("<nav", anchor);
+  const end = src.indexOf("</nav>", anchor);
+  if (start === -1 || end === -1) return "";
+  return src.slice(start, end);
+}
+
+const OLD_BREADCRUMB_CLASS =
+  'className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-muted)]"';
+
+const READER_ROUTES = [
+  {
+    route: "/search",
+    src: searchRoute,
+    trail: ["Home", "Topics", "Search"],
+  },
+  {
+    route: "/topics/[slug]",
+    src: topicRoute,
+    trail: ["Home", "Topics", "{topicName}"],
+  },
+  {
+    route: "/p/[handle]/[slug]",
+    src: postRoute,
+    trail: ["Home", "@{publication.slug}", "{post.title}"],
+  },
+] as const;
+
+describe("every reader route shares one breadcrumb system", () => {
+  for (const { route, src, trail } of READER_ROUTES) {
+    describe(route, () => {
+      it("uses the shared publication-breadcrumb classes", () => {
+        const block = breadcrumbMarkup(src);
+        expect(block, `${route}: shared breadcrumb markup is missing`).not.toBe("");
+        expect(block).toContain('className="publication-breadcrumb"');
+        expect(block).toContain("publication-breadcrumb-link");
+        expect(block).toContain("publication-breadcrumb-sep");
+        expect(block).toContain("publication-breadcrumb-current");
+      });
+
+      it("keeps its own trail and exactly one current item at the end", () => {
+        const block = breadcrumbMarkup(src);
+        const positions = trail.map((label) => block.indexOf(label));
+        expect(positions.every((p) => p >= 0), `${route}: trail item missing`).toBe(true);
+        expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+        expect(block.match(/aria-current="page"/g) ?? []).toHaveLength(1);
+        // The current item is the last element and is not a link.
+        expect(block).toMatch(
+          /<span[^>]*aria-current="page"[^>]*className="publication-breadcrumb-current"/,
+        );
+      });
+
+      it("leaves no route-specific inline breadcrumb markup", () => {
+        expect(src).not.toContain(OLD_BREADCRUMB_CLASS);
+        const block = breadcrumbMarkup(src);
+        expect(block).not.toContain("text-sm");
+        expect(block).not.toContain("gap-x-3");
+        expect(block).not.toMatch(/<span aria-hidden="true">\/<\/span>/);
+      });
+    });
+  }
+
+  it("keeps every trail link at the 44px tap target via the shared rule", () => {
+    const link = cssBlock(css, ".publication-breadcrumb-link");
+    expect(link, ".publication-breadcrumb-link rule is missing").not.toBe("");
+    expect(link).toContain("min-width: 44px");
+    expect(link).toContain("min-height: 44px");
+  });
+});
