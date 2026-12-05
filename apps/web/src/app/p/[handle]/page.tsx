@@ -33,27 +33,28 @@ const FOCUS_RING =
 
 function PublicationBreadcrumb({ handle }: { handle: string }) {
   return (
-    <nav
-      aria-label="Breadcrumb"
-      className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-muted)]"
-    >
+    <nav aria-label="Breadcrumb" className="publication-breadcrumb">
       <Link
         href="/"
         prefetch={false}
-        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
+        className={`publication-breadcrumb-link ${FOCUS_RING}`}
       >
         Home
       </Link>
-      <span aria-hidden="true">/</span>
+      <span className="publication-breadcrumb-sep" aria-hidden="true">
+        /
+      </span>
       <Link
         href="/topics"
         prefetch={false}
-        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 hover:text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
+        className={`publication-breadcrumb-link ${FOCUS_RING}`}
       >
         Topics
       </Link>
-      <span aria-hidden="true">/</span>
-      <span aria-current="page" className="text-[var(--text-primary)]">
+      <span className="publication-breadcrumb-sep" aria-hidden="true">
+        /
+      </span>
+      <span aria-current="page" className="publication-breadcrumb-current">
         @{handle}
       </span>
     </nav>
@@ -88,20 +89,10 @@ async function PublicationFeedView({
       style={isSignedIn ? WORKSPACE_PAGE_STYLE : PAGE_STYLE}
     >
       <PublicationBreadcrumb handle={publication.slug} />
-      <header
-        className="mb-8 pb-5"
-        style={{ borderBottom: "1px solid var(--border-hairline)" }}
-      >
-        <h1
-          className="text-3xl font-normal tracking-tight text-[var(--text-primary)] sm:text-4xl"
-          style={{ fontFamily: "var(--font-display)", lineHeight: 1.1 }}
-        >
-          {publication.name}
-        </h1>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3">
-          <p className="font-mono text-sm text-[var(--text-faint)]">
-            @{publication.slug}
-          </p>
+      <header className="publication-masthead">
+        <h1 className="publication-masthead-title">{publication.name}</h1>
+        <div className="publication-masthead-meta">
+          <p className="publication-masthead-handle">@{publication.slug}</p>
           <FollowButton
             publicationSlug={publication.slug}
             initialFollowing={reader.isFollowing}
@@ -117,42 +108,34 @@ async function PublicationFeedView({
       {posts.length === 0 ? (
         <p className="text-[var(--text-muted)]">No published posts yet.</p>
       ) : (
-        <ul className="space-y-6">
+        <ul className="publication-post-list">
           {posts.map((item) => (
-            <li
-              key={item.id}
-              className="pb-5"
-              style={{ borderBottom: "1px solid var(--border-hairline)" }}
-            >
-              <Link
-                href={`/p/${encodeURIComponent(publication.slug)}/${encodeURIComponent(item.slug)}`}
-                prefetch={false}
-                className={`inline-flex min-h-[44px] items-center text-xl font-normal text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
-                style={{ fontFamily: "var(--font-display)" }}
+            <li key={item.id} className="publication-post-item">
+              <time
+                dateTime={item.publishedAt.toISOString()}
+                className="publication-post-date"
               >
-                {item.title}
-              </Link>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <time
-                  dateTime={item.publishedAt.toISOString()}
-                  className="font-mono text-xs text-[var(--text-faint)]"
+                {item.publishedAt.toISOString().slice(0, 10)}
+              </time>
+              <div className="publication-post-main">
+                <Link
+                  href={`/p/${encodeURIComponent(publication.slug)}/${encodeURIComponent(item.slug)}`}
+                  prefetch={false}
+                  className={`publication-post-title ${FOCUS_RING}`}
                 >
-                  {item.publishedAt.toISOString().slice(0, 10)}
-                </time>
-                {item.visibility === "followers_only" ? (
-                  <span className="post-lock-badge">Followers only</span>
-                ) : null}
-                <span className="font-mono text-xs text-[var(--text-faint)]">
-                  {item.commentCount}{" "}
-                  {item.commentCount === 1 ? "comment" : "comments"}
-                </span>
+                  {item.title}
+                </Link>
+                <div className="publication-post-meta">
+                  {item.visibility === "followers_only" ? (
+                    <span className="post-lock-badge">Followers only</span>
+                  ) : null}
+                  <span className="font-mono text-xs text-[var(--text-faint)]">
+                    {item.commentCount}{" "}
+                    {item.commentCount === 1 ? "comment" : "comments"}
+                  </span>
+                </div>
+                <p className="publication-post-excerpt">{item.excerpt}</p>
               </div>
-              <p
-                className="mt-2 max-w-[65ch] text-[0.9375rem] leading-relaxed text-[var(--text-muted)]"
-                style={{ fontFamily: "var(--font-serif)" }}
-              >
-                {item.excerpt}
-              </p>
             </li>
           ))}
         </ul>
