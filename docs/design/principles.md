@@ -22,3 +22,41 @@ All color pairs meet WCAG AA/AAA contrast ratios verified programmatically from 
 
 ## 7. One earned moment of delight
 Motion serves comprehension rather than filling every viewport. The landing page earns one signature pinned horizontal-dwell sequence (`#post-life`, `360vh` pinned runway with `24` notches and `1,380 px` horizontal travel across `4` dwell plateaus, clickable `44x44` stage dots, and keyboard-focusable panels) and subtle compositor-only tilt elsewhere, keeping `<= 3` simultaneous animations running at rest in the hero viewport (`2` measured), disabling hover/pointer drag on coarse touch devices, and banning scroll-jacking completely.
+
+## 8. Publication surfaces and the shared reader-page system
+
+These decisions govern the publication page (`/p/[handle]`), the post reading page (`/p/[handle]/[slug]`), and every reader surface that shares their chrome (`/feed`, `/topics`, `/topics/[slug]`, `/search`, `/dashboard`, `/studio/[postId]`, `/settings/privacy`). Token names are normative even where the declaration is not yet present in `globals.css`.
+
+### Publication name
+- **Role:** attribution of a publication wherever its name labels content — feed byline, post-page byline, dashboard header, studio status bar, settings account summary, and the publication masthead.
+- **Token:** `--font-mono` — `var(--font-ibm-plex-mono), ui-monospace, "SFMono-Regular", monospace` (IBM Plex Mono).
+- **Rule:** the publication name uses the mono face in all six locations. Do not substitute the display, reading, or UI face per surface. The handle (`@half-space`) uses the same token, so a name and its handle read as one attribution unit.
+
+### Breadcrumb
+- **Role:** one quiet trail on every reader route, with exactly one emphasized current item.
+- **Tokens:** the `.publication-breadcrumb` system replaces the older inline `aria-label="Breadcrumb"` markup:
+  - `.publication-breadcrumb` — `display: flex`, `align-items: center`, `gap: 0 2px`, `margin: -8px 0 24px`, `color: var(--text-faint)`, `font-size: 0.75rem`.
+  - `.publication-breadcrumb-link` — `display: inline-flex`, `justify-content: center`, `min-width: 44px`, `min-height: 44px`, `padding: 0 4px`, `color: var(--text-faint)`.
+  - `.publication-breadcrumb-sep` — `color: var(--text-faint)`, `opacity: 0.6`.
+  - `.publication-breadcrumb-current` — `color: var(--text-primary)`, `font-family: var(--font-sans)`, `font-size: 0.75rem`, `font-weight: 500`, single-line ellipsis.
+- **Rule:** all reader routes use this one system; no route-specific breadcrumb markup, and no second typeface for the current item.
+
+### Card radius
+- **Token:** `--radius-card: 16px`.
+- **Role:** every card container — feed card, topic card, publication post and follower-gate card, settings section, dashboard onboarding card, studio notice.
+- **Rule:** `--radius-card` replaces every `rounded-xl` use (`12px`). Card corners do not vary by page.
+
+### Shadow policy
+- **Token:** `--shadow-card` — dark `0 2px 4px rgba(0,0,0,0.72), 0 22px 48px -8px rgba(0,0,0,0.78)`; light `0 2px 4px rgba(9,11,16,0.08), 0 18px 40px -10px rgba(9,11,16,0.14)`.
+- **Role:** real overlays only — the studio drawer (`.studio-drawer`) and the mobile workspace sidebar drawer (`.workspace-sidebar`).
+- **Rule:** flat bordered cards get `border: 1px solid var(--border-hairline)` and **no** `box-shadow`. Do not use `--shadow-card` to decorate a card that sits in the page flow.
+
+### Reader-page padding
+- **Token:** `--reader-page-padding: 5.75rem clamp(1rem, 3vw, 1.5rem) 3.5rem` (top, inline, bottom).
+- **Role:** outer padding for the four shared reader pages — `/search`, `/topics`, `/topics/[slug]`, and `/p/[handle]`.
+- **Rule:** those pages consume the constant instead of the duplicated inline `PAGE_STYLE` padding values. The post reading page keeps its own `2.5rem` top offset because it follows a different header rhythm.
+
+### Tell removal
+- **All-caps:** banned. The only legitimate exception is the followers-only lock badge (`.post-lock-badge`, `.post-gate-badge`). Eyebrows, legends, status labels, and section labels are sentence case.
+- **Joined meta strings:** banned. Do not join metadata with `·` (U+00B7) or an em dash (`—`). Render separate elements and use the layout gap.
+- **Appended arrows:** banned. Do not append `→` (or prepend `←`) to a link or button label; use a plain label, or an icon with an accessible name.
