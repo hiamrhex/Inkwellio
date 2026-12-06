@@ -120,7 +120,7 @@ async function PostArticleView({
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-faint)]">
             <Link
               href={`/@${encodeURIComponent(publication.slug)}`}
-              className={`font-medium text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
+              className={`font-mono font-medium text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
             >
               {publication.name}
             </Link>

@@ -280,7 +280,11 @@ export function SettingsPrivacyClient({
               boxShadow: "var(--shadow-card)",
             }}
           >
-            <h1 id="account-erased-heading" className="font-serif text-2xl font-semibold sm:text-3xl">
+            <h1
+              id="account-erased-heading"
+              className="text-2xl font-semibold sm:text-3xl"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
               Account deleted
             </h1>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
@@ -315,7 +319,10 @@ export function SettingsPrivacyClient({
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <header className="flex flex-col gap-1.5 border-b pb-5" style={{ borderColor: "var(--border-hairline)" }}>
-          <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h1
+            className="text-2xl font-semibold tracking-tight sm:text-3xl"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
             Account &amp; Privacy Settings
           </h1>
           <p className="text-sm" style={{ color: "var(--text-muted)" }}>
@@ -599,7 +606,7 @@ export function SettingsPrivacyClient({
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-serif text-lg font-medium">{publication.name}</p>
+                    <p className="font-mono text-lg font-medium">{publication.name}</p>
                     <p className="font-mono text-xs" style={{ color: "var(--text-faint)" }}>
                       /@{publication.slug}
                     </p>

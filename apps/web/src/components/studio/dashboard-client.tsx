@@ -444,7 +444,8 @@ export function DashboardClient({
           >
             <h1
               id="create-publication-heading"
-              className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl"
+              className="text-2xl font-semibold tracking-tight sm:text-3xl"
+              style={{ fontFamily: "var(--font-display)" }}
             >
               Create publication
             </h1>

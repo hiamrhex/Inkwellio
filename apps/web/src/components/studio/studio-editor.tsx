@@ -696,7 +696,7 @@ export function StudioEditor({
               borderColor: "var(--border-hairline)",
             }}
           >
-            <h1 className="font-serif text-xl font-semibold">
+            <h1 className="text-xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
               This post is in trash
             </h1>
             <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>
