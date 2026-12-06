@@ -273,10 +273,11 @@ export function SettingsPrivacyClient({
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
           <section
             aria-labelledby="account-erased-heading"
-            className="rounded-xl border p-6 sm:p-8"
+            className="border p-6 sm:p-8"
             style={{
               backgroundColor: "var(--bg-surface1)",
               borderColor: "var(--status-live)",
+              borderRadius: "var(--radius-card)",
               boxShadow: "var(--shadow-card)",
             }}
           >
@@ -365,10 +366,11 @@ export function SettingsPrivacyClient({
 
         <section
           aria-labelledby="reading-feed-heading"
-          className="flex flex-col gap-5 rounded-xl border p-6"
+          className="flex flex-col gap-5 border p-6"
           style={{
             backgroundColor: "var(--bg-surface1)",
             borderColor: "var(--border-hairline)",
+            borderRadius: "var(--radius-card)",
             boxShadow: "var(--shadow-card)",
           }}
         >
@@ -485,10 +487,11 @@ export function SettingsPrivacyClient({
         {publication ? (
           <section
             aria-labelledby="publication-audience-heading"
-            className="flex flex-col gap-5 rounded-xl border p-6"
+            className="flex flex-col gap-5 border p-6"
             style={{
               backgroundColor: "var(--bg-surface1)",
               borderColor: "var(--border-hairline)",
+              borderRadius: "var(--radius-card)",
               boxShadow: "var(--shadow-card)",
             }}
           >
@@ -573,10 +576,11 @@ export function SettingsPrivacyClient({
 
         <section
           aria-labelledby="account-overview-heading"
-          className="flex flex-col gap-5 rounded-xl border p-6"
+          className="flex flex-col gap-5 border p-6"
           style={{
             backgroundColor: "var(--bg-surface1)",
             borderColor: "var(--border-hairline)",
+            borderRadius: "var(--radius-card)",
             boxShadow: "var(--shadow-card)",
           }}
         >
@@ -634,8 +638,13 @@ export function SettingsPrivacyClient({
                     </Link>
                   </div>
                 </div>
-                <p className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                  {postCounts.published} published · {postCounts.draft} drafts · {postCounts.deleted} in trash
+                <p
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs"
+                  style={{ color: "var(--text-muted)" }}
+                >
+                  <span>{postCounts.published} published</span>
+                  <span>{postCounts.draft} drafts</span>
+                  <span>{postCounts.deleted} in trash</span>
                 </p>
                 <p className="text-xs" style={{ color: "var(--text-faint)" }}>
                   Publication names and handles are permanent once created.
@@ -663,10 +672,11 @@ export function SettingsPrivacyClient({
 
         <section
           aria-labelledby="data-export-heading"
-          className="flex flex-col gap-4 rounded-xl border p-6"
+          className="flex flex-col gap-4 border p-6"
           style={{
             backgroundColor: "var(--bg-surface1)",
             borderColor: "var(--border-hairline)",
+            borderRadius: "var(--radius-card)",
             boxShadow: "var(--shadow-card)",
           }}
         >
@@ -705,10 +715,11 @@ export function SettingsPrivacyClient({
 
         <section
           aria-labelledby="delete-account-heading"
-          className="flex flex-col gap-5 rounded-xl border p-6"
+          className="flex flex-col gap-5 border p-6"
           style={{
             backgroundColor: "var(--bg-surface1)",
             borderColor: "var(--border-hairline)",
+            borderRadius: "var(--radius-card)",
             boxShadow: "var(--shadow-card)",
           }}
         >

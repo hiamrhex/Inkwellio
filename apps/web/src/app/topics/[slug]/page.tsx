@@ -132,8 +132,9 @@ async function TopicFeedView({
               >
                 {post.title}
               </Link>
-              <p className="mt-1 text-xs text-[var(--text-faint)]">
-                @{post.publicationSlug} — {post.publishedAt.toISOString().slice(0, 10)}
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-faint)]">
+                <span>@{post.publicationSlug}</span>
+                <span>{post.publishedAt.toISOString().slice(0, 10)}</span>
               </p>
             </li>
           ))}
@@ -147,7 +148,7 @@ async function TopicFeedView({
             prefetch={false}
             className={`inline-flex min-h-[44px] items-center text-sm font-medium text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
           >
-            Older posts →
+            Older posts
           </Link>
         </div>
       ) : null}

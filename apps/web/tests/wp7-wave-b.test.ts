@@ -405,7 +405,10 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(html).toContain("writer@example.test");
     expect(html).toContain("Pitch Notes");
     expect(html).toContain("@pitch-notes");
-    expect(html).toContain("3 published · 2 drafts · 1 in trash");
+    expect(html).toContain("3 published");
+    expect(html).toContain("2 drafts");
+    expect(html).toContain("1 in trash");
+    expect(html).not.toContain("3 published · 2 drafts · 1 in trash");
     expect(html).toContain("Export JSON");
     expect(html).toContain("Send confirmation code");
     expect(html).toContain('for="erasure-password"');

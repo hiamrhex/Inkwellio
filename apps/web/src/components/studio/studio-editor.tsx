@@ -472,7 +472,7 @@ export function StudioEditor({
     saveIndicator === "saving"
       ? "Saving..."
       : saveIndicator === "saved"
-        ? `Saved · v${version}`
+        ? "Saved"
         : saveIndicator === "dirty"
           ? "Unsaved"
           : saveIndicator === "conflict"
@@ -481,7 +481,9 @@ export function StudioEditor({
               ? "Save failed"
               : version === 0
                 ? "New draft"
-                : `Saved · v${version}`;
+                : "Saved";
+
+  const showVersion = saveLabel === "Saved";
 
   const statusDotColor =
     saveIndicator === "conflict" || saveIndicator === "failed"
@@ -498,7 +500,7 @@ export function StudioEditor({
       <header className="studio-topbar">
         <div className="studio-topbar-left">
           <Link href="/dashboard" className="studio-back-link">
-            ← Posts
+            Posts
           </Link>
           <span className="studio-topbar-status" aria-live="polite">
             <span
@@ -507,8 +509,9 @@ export function StudioEditor({
               style={{ backgroundColor: statusDotColor }}
             />
             <span>{saveLabel}</span>
+            {showVersion ? <span>v{version}</span> : null}
             <span className="hidden sm:inline" style={{ color: "var(--text-faint)" }}>
-              · {publicationName}
+              {publicationName}
             </span>
           </span>
         </div>
@@ -690,10 +693,11 @@ export function StudioEditor({
         {status === "deleted" ? (
           <section
             aria-label="Deleted post notice"
-            className="rounded-xl border p-6"
+            className="border p-6"
             style={{
               backgroundColor: "var(--bg-surface1)",
               borderColor: "var(--border-hairline)",
+              borderRadius: "var(--radius-card)",
             }}
           >
             <h1 className="text-xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
@@ -774,7 +778,7 @@ export function StudioEditor({
                 {wordCount.toLocaleString()} words
               </span>
               <span className="font-mono text-xs" style={{ color: "var(--text-faint)" }}>
-                · Ctrl+S to save
+                Ctrl+S to save
               </span>
               {bodyBytes > BODY_MAX_BYTES * 0.8 ? (
                 <span className="text-xs" style={{ color: "var(--status-amber)" }} role="status">

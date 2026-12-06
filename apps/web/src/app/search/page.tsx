@@ -163,8 +163,9 @@ async function SearchResultsView({
                   {item.title}
                 </Link>
                 <p className="mt-1 text-sm text-[var(--text-muted)]">{item.excerpt}</p>
-                <p className="mt-1 text-xs text-[var(--text-faint)]">
-                  @{item.publicationSlug} — {item.publishedAt.toISOString().slice(0, 10)}
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-faint)]">
+                  <span>@{item.publicationSlug}</span>
+                  <span>{item.publishedAt.toISOString().slice(0, 10)}</span>
                 </p>
               </li>
             ))}
@@ -177,7 +178,7 @@ async function SearchResultsView({
                 prefetch={false}
                 className={`inline-flex min-h-[44px] items-center text-sm font-medium text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
               >
-                Next results →
+                Next results
               </Link>
             </div>
           ) : null}

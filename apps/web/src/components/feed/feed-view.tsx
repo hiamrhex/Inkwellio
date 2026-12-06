@@ -362,9 +362,6 @@ export function FeedView({
                   {post.publication.name}
                 </Link>
                 <span className="feed-handle">@{post.publication.slug}</span>
-                <span className="feed-dot" aria-hidden="true">
-                  ·
-                </span>
                 <time className="feed-date" dateTime={post.publishedAt}>
                   {dateLabel(post.publishedAt)}
                 </time>

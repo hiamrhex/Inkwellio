@@ -435,10 +435,11 @@ export function DashboardClient({
         {publication === null ? (
           <section
             aria-labelledby="create-publication-heading"
-            className="rounded-xl border p-6 sm:p-8"
+            className="border p-6 sm:p-8"
             style={{
               backgroundColor: "var(--bg-surface1)",
               borderColor: "var(--border-hairline)",
+              borderRadius: "var(--radius-card)",
               boxShadow: "var(--shadow-card)",
             }}
           >
@@ -548,7 +549,10 @@ export function DashboardClient({
                   </h1>
                   <div className="workspace-pub-meta">
                     <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                      {publication.name} · @{publication.slug}
+                      {publication.name}
+                    </span>
+                    <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
+                      @{publication.slug}
                     </span>
                     <Link
                       href={`/@${encodeURIComponent(publication.slug)}`}
@@ -684,7 +688,6 @@ export function DashboardClient({
                                   ? "Published"
                                   : "Trash"}
                             </span>
-                            <span aria-hidden="true">·</span>
                             <span
                               className={
                                 visibility === "followers_only"
@@ -696,7 +699,6 @@ export function DashboardClient({
                                 ? "Followers only"
                                 : "Public"}
                             </span>
-                            <span aria-hidden="true">·</span>
                             <time dateTime={post.publishedAt ?? post.updatedAt}>
                               {dateStamp}
                             </time>

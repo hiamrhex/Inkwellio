@@ -1,0 +1,505 @@
+/**
+ * CDP verification for the card-radius and tell-removal rules.
+ *
+ * Requires a migrated, seeded Postgres and a production build:
+ *
+ *   DATABASE_URL=postgresql://postgres@127.0.0.1:55432/inkwellio \
+ *     node apps/web/tests/verify/design-tells-cdp.mjs
+ *
+ * Across every affected route, in dark and light, at desktop and mobile:
+ *   - no element renders `text-transform: uppercase` outside
+ *     .post-lock-badge / .post-gate-badge;
+ *   - .feed-eyebrow, .feed-lock-badge and .feed-tune-legend are sentence case;
+ *   - no metadata row contains U+00B7 (·) or U+2014 (—);
+ *   - no link or button label contains U+2192 (→) or U+2190 (←);
+ *   - every matching card has a computed 16px border radius;
+ *   - the page has no horizontal overflow.
+ *
+ * State-only cards that a seeded account cannot render (dashboard onboarding,
+ * erased-state settings, the studio trash notice) are covered by the static
+ * guard in tests/design-tells-radius.test.ts.
+ */
+import { spawn, execSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { createServer } from "node:net";
+import pg from "pg";
+
+const CHROME_PATH =
+  process.env.CHROME_PATH ||
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
+const WEB_DIR = path.join(REPO_ROOT, "apps/web");
+const NEXT_BIN = path.join(REPO_ROOT, "node_modules/next/dist/bin/next");
+const LOG_DIR = path.join(REPO_ROOT, ".logs");
+fs.mkdirSync(LOG_DIR, { recursive: true });
+
+const VIEWER = {
+  email: "seed-fulltime@inkwellio.local",
+  password: "bright green matchday notebook 2026",
+};
+const POST_PATH = "/p/half-space/the-pressing-trap-that-never-closed";
+const TOPIC_PATH = "/topics/tactics";
+const SEARCH_PATH = "/search?q=press";
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const failures = [];
+function assertCond(cond, label, detail) {
+  if (!cond) {
+    failures.push({ label, detail });
+    console.error(`  [FAIL] ${label}:`, JSON.stringify(detail));
+  } else {
+    console.log(`  [PASS] ${label}:`, JSON.stringify(detail));
+  }
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const s = createServer();
+    s.once("error", reject);
+    s.listen(0, "127.0.0.1", () => {
+      const addr = s.address();
+      if (!addr || typeof addr === "string") {
+        s.close();
+        reject(new Error("Port lookup failed"));
+        return;
+      }
+      s.close(() => resolve(addr.port));
+    });
+  });
+}
+
+function makeCdp(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  let nextId = 1;
+  const pending = new Map();
+  ws.addEventListener("message", (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message));
+      else resolve(msg.result);
+    }
+  });
+  const ready = new Promise((r) => ws.addEventListener("open", r));
+  const call = async (method, params = {}, sessionId = undefined) => {
+    await ready;
+    return new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      const payload = { id, method, params };
+      if (sessionId) payload.sessionId = sessionId;
+      ws.send(JSON.stringify(payload));
+    });
+  };
+  return { ws, call };
+}
+
+async function startServer(port) {
+  const proc = spawn(
+    process.execPath,
+    [NEXT_BIN, "start", "-H", "127.0.0.1", "-p", String(port)],
+    {
+      cwd: WEB_DIR,
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        DATABASE_URL: process.env.DATABASE_URL,
+        BETTER_AUTH_SECRET:
+          process.env.BETTER_AUTH_SECRET ||
+          "design-tells-secret-value-0123456789",
+        BETTER_AUTH_URL: `http://127.0.0.1:${port}`,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  proc.stderr.on("data", () => {});
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/health`);
+      if (r.ok) return proc;
+    } catch {}
+    await sleep(200);
+  }
+  throw new Error("Next server failed to become healthy");
+}
+
+async function startChrome(cdpPort, profileDir, appPort) {
+  fs.rmSync(profileDir, { recursive: true, force: true });
+  const proc = spawn(
+    CHROME_PATH,
+    [
+      "--headless=new",
+      `--unsafely-treat-insecure-origin-as-secure=http://127.0.0.1:${appPort}`,
+      `--remote-debugging-port=${cdpPort}`,
+      `--user-data-dir=${profileDir}`,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
+  for (let i = 0; i < 60; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${cdpPort}/json/version`);
+      const v = await res.json();
+      if (v?.webSocketDebuggerUrl) return { proc, wsUrl: v.webSocketDebuggerUrl };
+    } catch {}
+    await sleep(200);
+  }
+  throw new Error("Chrome CDP endpoint failed to start");
+}
+
+async function openPage(cdp, opts = {}) {
+  const { browserContextId } = await cdp.call("Target.createBrowserContext", {});
+  const { targetId } = await cdp.call("Target.createTarget", {
+    url: "about:blank",
+    browserContextId,
+  });
+  const { sessionId } = await cdp.call("Target.attachToTarget", {
+    targetId,
+    flatten: true,
+  });
+  await cdp.call("Page.enable", {}, sessionId);
+  await cdp.call("Runtime.enable", {}, sessionId);
+  await cdp.call("Network.enable", {}, sessionId);
+  await cdp.call(
+    "Emulation.setDeviceMetricsOverride",
+    {
+      width: opts.width,
+      height: opts.height,
+      deviceScaleFactor: opts.dpr || 1,
+      mobile: !!opts.mobile,
+    },
+    sessionId,
+  );
+  await cdp.call(
+    "Page.addScriptToEvaluateOnNewDocument",
+    {
+      source: `try { localStorage.setItem("inkwellio-theme", ${JSON.stringify(opts.theme || "dark")}); } catch {}`,
+    },
+    sessionId,
+  );
+
+  const evalFn = async (expr) => {
+    const r = await cdp.call(
+      "Runtime.evaluate",
+      { expression: expr, awaitPromise: true, returnByValue: true },
+      sessionId,
+    );
+    if (r.exceptionDetails) throw new Error(`Eval error: ${r.exceptionDetails.text}`);
+    return r.result?.value;
+  };
+  const waitComplete = async () => {
+    for (let i = 0; i < 120; i++) {
+      if ((await evalFn("document.readyState")) === "complete") break;
+      await sleep(100);
+    }
+  };
+  const close = () =>
+    cdp.call("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
+  return { sessionId, evalFn, waitComplete, close };
+}
+
+async function signIn(base) {
+  const res = await fetch(`${base}/api/auth/sign-in/email`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json",
+      origin: base,
+      referer: `${base}/sign-in`,
+    },
+    body: JSON.stringify({ email: VIEWER.email, password: VIEWER.password }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const text = await res.text();
+  const rawCookies =
+    typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  if (res.status !== 200 || rawCookies.length === 0) {
+    throw new Error(
+      `sign-in failed: status=${res.status} cookies=${rawCookies.length} body=${text.slice(0, 120)}`,
+    );
+  }
+  const [pair] = rawCookies[0].split(";");
+  const eq = pair.indexOf("=");
+  return { name: pair.slice(0, eq), value: pair.slice(eq + 1) };
+}
+
+async function setCookie(cdp, sessionId, base, cookie) {
+  const result = await cdp.call(
+    "Network.setCookie",
+    {
+      name: cookie.name,
+      value: cookie.value,
+      url: base,
+      path: "/",
+      httpOnly: true,
+      secure: true,
+      sameSite: "Lax",
+    },
+    sessionId,
+  );
+  if (result?.success === false) throw new Error(`cookie rejected: ${cookie.name}`);
+}
+
+const META = /\u00b7|\u2014/;
+
+function measureScript(route) {
+  return `(() => {
+    const cs = (el) => getComputedStyle(el);
+    const all = (sel) => [...document.querySelectorAll(sel)];
+    const text = (el) => (el.textContent || "").replace(/\\s+/g, " ").trim();
+    const cardSelectors = ${JSON.stringify(route.cards)};
+    const metaSelectors = ${JSON.stringify(route.meta)};
+    const sentenceSelectors = ${JSON.stringify(route.sentence)};
+    const cards = [];
+    for (const sel of cardSelectors) {
+      for (const el of all(sel)) {
+        cards.push({ selector: sel, radius: cs(el).borderRadius, text: text(el).slice(0, 60) });
+      }
+    }
+    const meta = [];
+    for (const sel of metaSelectors) {
+      for (const el of all(sel)) meta.push({ selector: sel, text: text(el).slice(0, 120) });
+    }
+    const sentence = sentenceSelectors.map((sel) => {
+      const el = all(sel)[0];
+      return el
+        ? { selector: sel, transform: cs(el).textTransform, text: text(el).slice(0, 60) }
+        : { selector: sel, transform: null, text: null };
+    });
+    const uppercase = all("body *")
+      .filter((el) => cs(el).textTransform === "uppercase" && text(el))
+      .filter((el) => !el.closest(".post-lock-badge, .post-gate-badge"))
+      .map((el) => ({ tag: el.tagName, cls: el.className, text: text(el).slice(0, 60) }));
+    const arrows = all("a, button")
+      .map((el) => text(el))
+      .filter((t) => /[\\u2192\\u2190]/.test(t));
+    const doc = document.documentElement;
+    return {
+      theme: doc.getAttribute("data-theme"),
+      overflowPx:
+        Math.max(doc.scrollWidth, document.body.scrollWidth) - window.innerWidth,
+      cards,
+      meta,
+      sentence,
+      uppercase,
+      arrows,
+    };
+  })()`;
+}
+
+async function runCase(cdp, base, cookie, route, viewport, theme) {
+  const label = `${route.label} · ${viewport.label} · ${theme}`;
+  console.log(`\n=== ${label} ===`);
+  const page = await openPage(cdp, { ...viewport, theme });
+  if (!route.noAuth) await setCookie(cdp, page.sessionId, base, cookie);
+  await cdp.call("Page.navigate", { url: `${base}${route.path}` }, page.sessionId);
+  await page.waitComplete();
+  await sleep(500);
+
+  if (route.open) {
+    const clicked = await page.evalFn(`(() => {
+      const el = document.querySelector(${JSON.stringify(route.open)});
+      if (el) el.click();
+      return Boolean(el);
+    })()`);
+    assertCond(clicked, `${route.label}: opened ${route.open}`, clicked);
+    await sleep(300);
+  }
+
+  const m = await page.evalFn(measureScript(route));
+  const prefix = `${route.label} ${viewport.label} ${theme}`;
+
+  assertCond(m.theme === theme, `${prefix}: theme applied`, m.theme);
+  assertCond(m.overflowPx <= 1, `${prefix}: zero horizontal overflow`, `${m.overflowPx}px`);
+
+  assertCond(
+    m.uppercase.length === 0,
+    `${prefix}: no all-caps outside the lock-badge exception`,
+    m.uppercase,
+  );
+
+  for (const s of m.sentence) {
+    assertCond(Boolean(s.transform), `${prefix}: ${s.selector} renders`, s.text);
+    if (s.transform) {
+      assertCond(
+        s.transform !== "uppercase",
+        `${prefix}: ${s.selector} is sentence case`,
+        { transform: s.transform, text: s.text },
+      );
+    }
+  }
+
+  if (route.meta.length > 0) {
+    assertCond(m.meta.length > 0, `${prefix}: metadata rows found`, m.meta.length);
+  }
+  for (const row of m.meta) {
+    assertCond(
+      !META.test(row.text),
+      `${prefix}: ${row.selector} has no joined dot or em dash`,
+      row.text,
+    );
+  }
+
+  assertCond(m.arrows.length === 0, `${prefix}: no arrow on a link or button`, m.arrows);
+
+  for (const card of m.cards) {
+    assertCond(
+      card.radius === "16px",
+      `${prefix}: ${card.selector} is 16px`,
+      { radius: card.radius, text: card.text },
+    );
+  }
+  if (route.requireCard) {
+    assertCond(m.cards.length > 0, `${prefix}: at least one card found`, route.cards);
+  }
+
+  const shot = await cdp.call("Page.captureScreenshot", { format: "png" }, page.sessionId);
+  const file = `design-tells-${route.label}-${viewport.label.toLowerCase()}-${theme}.png`;
+  fs.writeFileSync(path.join(LOG_DIR, file), Buffer.from(shot.data, "base64"));
+  console.log(`  saved .logs/${file}`);
+  await page.close();
+}
+
+async function studioPostId() {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  try {
+    const res = await pool.query(
+      `select p.id
+         from posts p
+         join publications pub on pub.id = p.publication_id
+        where pub.slug = $1 and p.slug = $2
+        limit 1`,
+      ["full-time-notes", "away-day-at-the-rainy-ground"],
+    );
+    if (res.rowCount === 0) throw new Error("seeded studio post not found");
+    return res.rows[0].id;
+  } finally {
+    await pool.end();
+  }
+}
+
+async function main() {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is required (migrated + seeded; see file header)");
+  }
+  const postId = await studioPostId();
+  const port = await freePort();
+  const cdpPort = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const profileDir = path.join(LOG_DIR, `chrome-design-tells-${cdpPort}`);
+  const server = await startServer(port);
+  let chrome = null;
+  try {
+    const cookie = await signIn(base);
+    console.log(`sign-in ok: cookie=${cookie.name} set=true`);
+    const started = await startChrome(cdpPort, profileDir, port);
+    chrome = started.proc;
+    const cdp = makeCdp(started.wsUrl);
+    try {
+      const routes = [
+        {
+          label: "landing",
+          path: "/",
+          cards: [".spotlight-card"],
+          meta: [],
+          sentence: [],
+          noAuth: true,
+          requireCard: true,
+        },
+        {
+          label: "topics-index",
+          path: "/topics",
+          cards: [".topic-card"],
+          meta: [],
+          sentence: [],
+          requireCard: true,
+        },
+        {
+          label: "feed",
+          path: "/feed",
+          cards: [".feed-card", ".feed-empty"],
+          meta: [".feed-card-meta"],
+          sentence: [".feed-eyebrow", ".feed-lock-badge", ".feed-tune-legend"],
+          open: "button[aria-controls='feed-tune-panel']",
+          requireCard: true,
+        },
+        {
+          label: "post",
+          path: POST_PATH,
+          cards: [".post-gate-card"],
+          meta: ["article header"],
+          sentence: [],
+        },
+        {
+          label: "dashboard",
+          path: "/dashboard",
+          // The only dashboard card is the state-only onboarding panel, which
+          // is covered by tests/design-tells-radius.test.ts. The seeded
+          // dashboard renders post rows, not rounded cards.
+          cards: [],
+          meta: [".workspace-pub-meta", ".ghost-post-meta"],
+          sentence: [],
+        },
+        {
+          label: "studio",
+          path: `/studio/${postId}`,
+          cards: [".studio-prose-card"],
+          meta: [".studio-topbar-status", ".studio-sheet-footer"],
+          sentence: [],
+        },
+        {
+          label: "settings",
+          path: "/settings/privacy",
+          cards: ["main section"],
+          meta: ["main p.font-mono"],
+          sentence: [],
+          requireCard: true,
+        },
+        {
+          label: "search",
+          path: SEARCH_PATH,
+          cards: [],
+          meta: ["main ul li p.text-xs"],
+          sentence: [],
+        },
+        {
+          label: "topics",
+          path: TOPIC_PATH,
+          cards: [".topic-card"],
+          meta: ["main ul li p.text-xs"],
+          sentence: [],
+        },
+      ];
+      const viewports = [
+        { label: "Desktop", width: 1440, height: 900, dpr: 1, mobile: false },
+        { label: "Mobile", width: 390, height: 844, dpr: 2, mobile: true },
+      ];
+      for (const theme of ["dark", "light"]) {
+        for (const viewport of viewports) {
+          for (const route of routes) {
+            await runCase(cdp, base, cookie, route, viewport, theme);
+          }
+        }
+      }
+    } finally {
+      try { cdp.ws.close(); } catch {}
+    }
+  } finally {
+    if (chrome) {
+      try { execSync(`taskkill /F /T /PID ${chrome.pid}`, { stdio: "ignore" }); } catch {}
+    }
+    try { execSync(`taskkill /F /T /PID ${server.pid}`, { stdio: "ignore" }); } catch {}
+    try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch {}
+  }
+  console.log(`\n=== SUMMARY: ${failures.length} FAILURES ===`);
+  if (failures.length > 0) {
+    console.error(failures);
+    process.exitCode = 1;
+  }
+}
+
+await main();
