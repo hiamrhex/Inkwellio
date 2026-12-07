@@ -13,6 +13,10 @@
  *   - no metadata row contains U+00B7 (·) or U+2014 (—);
  *   - no link or button label contains U+2192 (→) or U+2190 (←);
  *   - every matching card has a computed 16px border radius;
+ *   - on /feed, the date is a fixed 4rem marker left of the body, the date and
+ *     publication share the mono face, the title is display-face at >= 26px,
+ *     the excerpt is reading-face, every feed control is at least 44px, and
+ *     the follow, lock and comment-count states stay coherent;
  *   - the page has no horizontal overflow.
  *
  * State-only cards that a seeded account cannot render (dashboard onboarding,
@@ -277,6 +281,59 @@ function measureScript(route) {
     const arrows = all("a, button")
       .map((el) => text(el))
       .filter((t) => /[\\u2192\\u2190]/.test(t));
+    const feedCard = document.querySelector(".feed-card");
+    let feedLayout = null;
+    if (feedCard) {
+      const marker = feedCard.querySelector(".feed-card-marker");
+      const date = feedCard.querySelector(".feed-date");
+      const publication = feedCard.querySelector(".feed-publication");
+      const title = feedCard.querySelector(".feed-card-title");
+      const excerpt = feedCard.querySelector(".feed-excerpt");
+      const markerRect = marker ? marker.getBoundingClientRect() : null;
+      const titleRect = title ? title.getBoundingClientRect() : null;
+      feedLayout = {
+        markerWidth: markerRect ? Math.round(markerRect.width) : null,
+        markerLeftOfTitle:
+          markerRect && titleRect ? markerRect.right <= titleRect.left : null,
+        dateFamily: date ? cs(date).fontFamily : null,
+        dateSize: date ? parseFloat(cs(date).fontSize) : null,
+        dateVariant: date ? cs(date).fontVariantNumeric : null,
+        publicationFamily: publication ? cs(publication).fontFamily : null,
+        titleFamily: title ? cs(title).fontFamily : null,
+        titleSize: title ? parseFloat(cs(title).fontSize) : null,
+        titleLineHeight: title ? parseFloat(cs(title).lineHeight) : null,
+        excerptFamily: excerpt ? cs(excerpt).fontFamily : null,
+      };
+    }
+    const smallFeedTargets = [];
+    for (const el of all(".feed-card a, .feed-card button")) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const display = cs(el).display;
+      if (el.tagName === "A" && display === "inline") continue;
+      if (r.width < 44 || r.height < 44) {
+        smallFeedTargets.push({
+          tag: el.tagName,
+          cls: String(el.className || "").slice(0, 40),
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+        });
+      }
+    }
+    const feedBehavior = feedCard
+      ? {
+          comments: all(".feed-card .feed-comments").map((el) => text(el)),
+          locks: all(".feed-card .feed-lock").map((el) => ({
+            badge: text(el.querySelector(".feed-lock-badge")),
+            action: text(el.querySelector(".feed-lock-action")),
+          })),
+          follows: all(".feed-card .feed-follow").map((el) => ({
+            pressed: el.getAttribute("aria-pressed"),
+            data: el.getAttribute("data-following"),
+            label: text(el),
+          })),
+        }
+      : null;
     const doc = document.documentElement;
     return {
       theme: doc.getAttribute("data-theme"),
@@ -287,6 +344,9 @@ function measureScript(route) {
       sentence,
       uppercase,
       arrows,
+      feedLayout,
+      smallFeedTargets,
+      feedBehavior,
     };
   })()`;
 }
@@ -315,6 +375,79 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
 
   assertCond(m.theme === theme, `${prefix}: theme applied`, m.theme);
   assertCond(m.overflowPx <= 1, `${prefix}: zero horizontal overflow`, `${m.overflowPx}px`);
+
+  if (route.feedLayout) {
+    const f = m.feedLayout;
+    assertCond(Boolean(f), `${prefix}: feed card found`, f);
+    if (f) {
+      assertCond(
+        f.markerWidth === 64,
+        `${prefix}: date marker is a fixed 4rem`,
+        f.markerWidth,
+      );
+      assertCond(
+        f.markerLeftOfTitle === true,
+        `${prefix}: marker sits left of the body`,
+        f,
+      );
+      assertCond(
+        (f.dateVariant || "").includes("tabular-nums"),
+        `${prefix}: date uses tabular figures`,
+        f.dateVariant,
+      );
+      assertCond(
+        f.dateFamily === f.publicationFamily,
+        `${prefix}: date and publication share the mono face`,
+        { date: f.dateFamily, publication: f.publicationFamily },
+      );
+      assertCond(
+        f.titleFamily !== f.dateFamily,
+        `${prefix}: title uses the display face`,
+        { title: f.titleFamily, date: f.dateFamily },
+      );
+      assertCond(
+        f.excerptFamily !== f.titleFamily,
+        `${prefix}: excerpt uses the reading face`,
+        { excerpt: f.excerptFamily, title: f.titleFamily },
+      );
+      assertCond(
+        f.titleSize >= 26,
+        `${prefix}: title is at least 26px`,
+        f.titleSize,
+      );
+    }
+    assertCond(
+      m.smallFeedTargets.length === 0,
+      `${prefix}: feed controls are at least 44px`,
+      m.smallFeedTargets,
+    );
+    const b = m.feedBehavior;
+    assertCond(Boolean(b), `${prefix}: feed behavior rendered`, b);
+    if (b) {
+      assertCond(
+        b.comments.length > 0 &&
+          b.comments.every((c) => /^\d+ comments?$/.test(c)),
+        `${prefix}: comment counts keep their wording`,
+        b.comments,
+      );
+      assertCond(
+        b.locks.every(
+          (l) => l.badge === "Followers only" && l.action.startsWith("Follow @"),
+        ),
+        `${prefix}: lock badge and action keep their wording`,
+        b.locks,
+      );
+      assertCond(
+        b.follows.every(
+          (f) =>
+            (f.pressed === "true" && f.data === "true" && f.label === "Following") ||
+            (f.pressed === "false" && f.data === null && f.label === "Follow"),
+        ),
+        `${prefix}: follow state stays coherent`,
+        b.follows,
+      );
+    }
+  }
 
   assertCond(
     m.uppercase.length === 0,
@@ -426,6 +559,7 @@ async function main() {
           sentence: [".feed-eyebrow", ".feed-lock-badge", ".feed-tune-legend"],
           open: "button[aria-controls='feed-tune-panel']",
           requireCard: true,
+          feedLayout: true,
         },
         {
           label: "post",

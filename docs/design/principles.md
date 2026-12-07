@@ -60,3 +60,17 @@ These decisions govern the publication page (`/p/[handle]`), the post reading pa
 - **All-caps:** banned. The only legitimate exception is the followers-only lock badge (`.post-lock-badge`, `.post-gate-badge`). Eyebrows, legends, status labels, and section labels are sentence case.
 - **Joined meta strings:** banned. Do not join metadata with `·` (U+00B7) or an em dash (`—`). Render separate elements and use the layout gap.
 - **Appended arrows:** banned. Do not append `→` (or prepend `←`) to a link or button label; use a plain label, or an icon with an accessible name.
+
+## 9. Feed cards as a teamsheet row
+
+A feed card is a compact row, not a stack: the date sits in a small fixed-width marker on the left, and the publication name and title stack in the column to its right, the way a teamsheet pairs a number with a name and a role. The marker is a quiet stat — mono, faint, tabular figures — never a badge or an ornament. The title carries the card at display size, the excerpt follows in the reading face, and the lock badge and comment count keep their existing markup and placement. Instrument Serif ships one weight, so the title's presence comes from size and tight tracking, not a heavier cut.
+
+- `.feed-card` — `padding: 18px 22px 16px`; keep `border: 1px solid var(--border-hairline)`, `border-radius: var(--radius-card)`, `background: var(--bg-surface1)`.
+- `.feed-card-row` — `display: grid`, `grid-template-columns: 4rem minmax(0, 1fr)`, `column-gap: 1rem`, `align-items: start`.
+- `.feed-card-marker` — `font-variant-numeric: tabular-nums`, `padding-top: 15px`.
+- `.feed-date` — `display: block`, `font-family: var(--font-mono)`, `font-size: 0.625rem`, `line-height: 1.4`, `color: var(--text-faint)`.
+- `.feed-card-body` — `min-width: 0`.
+- `.feed-card-title` — `margin: 6px 0 0`, `font-family: var(--font-display)`, `font-size: clamp(1.625rem, 3vw, 2rem)`, `font-weight: 400`, `letter-spacing: -0.02em`, `line-height: 1.12`.
+- `.feed-excerpt` — `margin: 10px 0 0`, `max-width: 64ch`, `font-family: var(--font-serif)`, `font-size: 1rem`, `line-height: 1.62`, `color: var(--text-muted)`.
+- `.feed-publication`, `.feed-lock-action`, `.feed-topic-chip` — `min-height: 44px` so every control in the row keeps the documented touch target.
+- `@media (max-width: 640px)` — `.feed-card` drops to `padding: 16px 18px 14px`; the marker column stays `4rem` so the date never reflows.

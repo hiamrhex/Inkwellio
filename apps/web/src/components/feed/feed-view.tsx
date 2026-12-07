@@ -354,77 +354,84 @@ export function FeedView({
           const followPending = pendingFollow[post.publication.slug] === true;
           return (
             <li key={post.id} className="feed-card">
-              <div className="feed-card-meta">
-                <Link
-                  href={`/@${encodeURIComponent(post.publication.slug)}`}
-                  className={`feed-publication ${FOCUS_RING}`}
-                >
-                  {post.publication.name}
-                </Link>
-                <span className="feed-handle">@{post.publication.slug}</span>
-                <time className="feed-date" dateTime={post.publishedAt}>
-                  {dateLabel(post.publishedAt)}
-                </time>
+              <div className="feed-card-row">
+                <div className="feed-card-marker">
+                  <time className="feed-date" dateTime={post.publishedAt}>
+                    {dateLabel(post.publishedAt)}
+                  </time>
+                </div>
 
-                {isOwnPublication ? null : (
-                  <button
-                    type="button"
-                    className="feed-follow"
-                    data-following={following ? "true" : undefined}
-                    aria-pressed={following}
-                    disabled={followPending}
-                    onClick={() => void toggleFollow(post.publication.slug)}
-                  >
-                    {following ? "Following" : "Follow"}
-                  </button>
-                )}
-              </div>
+                <div className="feed-card-body">
+                  <div className="feed-card-meta">
+                    <Link
+                      href={`/@${encodeURIComponent(post.publication.slug)}`}
+                      className={`feed-publication ${FOCUS_RING}`}
+                    >
+                      {post.publication.name}
+                    </Link>
+                    <span className="feed-handle">@{post.publication.slug}</span>
 
-              <h2 className="feed-card-title">
-                <Link
-                  href={`/p/${encodeURIComponent(post.publication.slug)}/${encodeURIComponent(post.slug)}`}
-                  className={`feed-card-link ${FOCUS_RING}`}
-                >
-                  {post.title}
-                </Link>
-              </h2>
+                    {isOwnPublication ? null : (
+                      <button
+                        type="button"
+                        className="feed-follow"
+                        data-following={following ? "true" : undefined}
+                        aria-pressed={following}
+                        disabled={followPending}
+                        onClick={() => void toggleFollow(post.publication.slug)}
+                      >
+                        {following ? "Following" : "Follow"}
+                      </button>
+                    )}
+                  </div>
 
-              <p className="feed-excerpt">{post.excerpt}</p>
+                  <h2 className="feed-card-title">
+                    <Link
+                      href={`/p/${encodeURIComponent(post.publication.slug)}/${encodeURIComponent(post.slug)}`}
+                      className={`feed-card-link ${FOCUS_RING}`}
+                    >
+                      {post.title}
+                    </Link>
+                  </h2>
 
-              {post.locked ? (
-                <p className="feed-lock">
-                  <span className="feed-lock-badge">Followers only</span>
-                  <button
-                    type="button"
-                    className="feed-lock-action"
-                    disabled={followPending}
-                    onClick={() => void toggleFollow(post.publication.slug)}
-                  >
-                    Follow @{post.publication.slug} to read
-                  </button>
-                </p>
-              ) : null}
+                  <p className="feed-excerpt">{post.excerpt}</p>
 
-              <div className="feed-card-footer">
-                {post.topics.length > 0 ? (
-                  <ul className="feed-topic-chips" aria-label="Topics">
-                    {post.topics.map((item) => (
-                      <li key={item.slug}>
-                        <Link
-                          href={`/topics/${encodeURIComponent(item.slug)}`}
-                          className={`feed-topic-chip ${FOCUS_RING}`}
-                        >
-                          {item.name}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <span />
-                )}
-                <span className="feed-comments">
-                  {post.commentCount} {post.commentCount === 1 ? "comment" : "comments"}
-                </span>
+                  {post.locked ? (
+                    <p className="feed-lock">
+                      <span className="feed-lock-badge">Followers only</span>
+                      <button
+                        type="button"
+                        className="feed-lock-action"
+                        disabled={followPending}
+                        onClick={() => void toggleFollow(post.publication.slug)}
+                      >
+                        Follow @{post.publication.slug} to read
+                      </button>
+                    </p>
+                  ) : null}
+
+                  <div className="feed-card-footer">
+                    {post.topics.length > 0 ? (
+                      <ul className="feed-topic-chips" aria-label="Topics">
+                        {post.topics.map((item) => (
+                          <li key={item.slug}>
+                            <Link
+                              href={`/topics/${encodeURIComponent(item.slug)}`}
+                              className={`feed-topic-chip ${FOCUS_RING}`}
+                            >
+                              {item.name}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <span />
+                    )}
+                    <span className="feed-comments">
+                      {post.commentCount} {post.commentCount === 1 ? "comment" : "comments"}
+                    </span>
+                  </div>
+                </div>
               </div>
             </li>
           );
