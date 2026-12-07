@@ -16,8 +16,9 @@ Owner rule, 19 November 2026: **never leave more than two unpushed commits.**
 6. **Commit and push without waiting for external approval once the standard
    verification sequence passes** (failing test written first, implementation,
    green test, CDP verification in a real browser, full `pnpm check` exit 0).
-   The only exceptions requiring explicit human approval first: any live Neon
-   DDL or migration, and any force-push or hook bypass.
+   The only exception requiring explicit human approval first is any live Neon
+   DDL or migration. Force-push and hook bypass remain forbidden outright,
+   per item 4 above — not something approval can unlock.
 
 This supersedes both the WP0 brief's "commit locally, never push" and the
 18 November "push after every commit" rule.
