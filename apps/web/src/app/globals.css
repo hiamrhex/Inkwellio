@@ -4634,10 +4634,6 @@ body {
   color: var(--text-faint);
 }
 
-.feed-dot {
-  color: var(--text-faint);
-}
-
 .feed-follow {
   margin-left: auto;
   min-height: 44px;
