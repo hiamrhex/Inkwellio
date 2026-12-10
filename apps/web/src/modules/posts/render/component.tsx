@@ -100,6 +100,14 @@ export function MarkdownRenderer({
               </a>
             );
           },
+          blockquote({ children }) {
+            return (
+              <figure className="editorial-pullquote">
+                <figcaption className="editorial-pullquote-label">Margin note</figcaption>
+                <blockquote>{children}</blockquote>
+              </figure>
+            );
+          },
           img({ src, alt, ...props }) {
             if (!allowImages) {
               const safeHref = isSafeUrl(src) ? src : "#";

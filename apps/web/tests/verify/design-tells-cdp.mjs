@@ -334,6 +334,58 @@ function measureScript(route) {
           })),
         }
       : null;
+    const pullquote = document.querySelector(".editorial-pullquote");
+    const pullquoteLayout = pullquote
+      ? (() => {
+          const label = pullquote.querySelector(".editorial-pullquote-label");
+          const quote = pullquote.querySelector("blockquote");
+          const connector = label ? getComputedStyle(label, "::before") : null;
+          return {
+            label: label ? text(label) : null,
+            labelFamily: label ? cs(label).fontFamily : null,
+            labelSize: label ? parseFloat(cs(label).fontSize) : null,
+            quoteFamily: quote ? cs(quote).fontFamily : null,
+            quoteSize: quote ? parseFloat(cs(quote).fontSize) : null,
+            quoteStyle: quote ? cs(quote).fontStyle : null,
+            connectorWidth: connector ? connector.width : null,
+            connectorHeight: connector ? connector.height : null,
+            connectorOpacity: connector ? connector.opacity : null,
+            connectorTransform: connector ? connector.transform : null,
+            connectorColor: connector ? connector.backgroundColor : null,
+          };
+        })()
+      : null;
+    const postStructure = document.querySelector("article header")
+      ? {
+          header: true,
+          breadcrumb: Boolean(document.querySelector(".publication-breadcrumb")),
+          comments: Boolean(document.querySelector(".comments-section")),
+          commentHeading: Boolean(document.querySelector("#comments-heading")),
+        }
+      : null;
+    const smallMainTargets = [];
+    for (const el of all("main a, main button, main textarea, main input, main select")) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const cls = String(el.className || "");
+      // Text links inherit the page's inline-link convention; only explicitly
+      // sized links (breadcrumb, min-h-*) count as touch controls here.
+      if (
+        el.tagName === "A" &&
+        !cls.includes("min-h-") &&
+        !cls.includes("publication-breadcrumb-link")
+      ) {
+        continue;
+      }
+      if (r.width < 44 || r.height < 44) {
+        smallMainTargets.push({
+          tag: el.tagName,
+          cls: cls.slice(0, 40),
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+        });
+      }
+    }
     const doc = document.documentElement;
     return {
       theme: doc.getAttribute("data-theme"),
@@ -347,6 +399,9 @@ function measureScript(route) {
       feedLayout,
       smallFeedTargets,
       feedBehavior,
+      pullquoteLayout,
+      postStructure,
+      smallMainTargets,
     };
   })()`;
 }
@@ -449,6 +504,77 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
     }
   }
 
+  if (route.pullquote) {
+    const p = m.pullquoteLayout;
+    assertCond(Boolean(p), `${prefix}: pull-quote rendered`, p);
+    if (p) {
+      assertCond(
+        p.label === "Margin note",
+        `${prefix}: pull-quote label is Margin note`,
+        p.label,
+      );
+      assertCond(
+        /IBM Plex Mono|monospace/.test(p.labelFamily || ""),
+        `${prefix}: pull-quote label is mono`,
+        p.labelFamily,
+      );
+      assertCond(
+        p.labelSize === 10,
+        `${prefix}: pull-quote label is 10px`,
+        p.labelSize,
+      );
+      assertCond(
+        /Newsreader|serif/.test(p.quoteFamily || ""),
+        `${prefix}: pull-quote uses the reading face`,
+        p.quoteFamily,
+      );
+      assertCond(
+        p.quoteSize === 18,
+        `${prefix}: pull-quote is 18px`,
+        p.quoteSize,
+      );
+      assertCond(
+        p.quoteStyle === "normal",
+        `${prefix}: pull-quote is not italic`,
+        p.quoteStyle,
+      );
+      assertCond(
+        p.connectorHeight === "1px",
+        `${prefix}: connector is a hairline`,
+        p.connectorHeight,
+      );
+      assertCond(
+        p.connectorOpacity === "0.55",
+        `${prefix}: connector keeps the low opacity`,
+        p.connectorOpacity,
+      );
+      assertCond(
+        p.connectorTransform !== "none",
+        `${prefix}: connector is diagonal`,
+        p.connectorTransform,
+      );
+      assertCond(
+        p.connectorColor !== "rgba(0, 0, 0, 0)",
+        `${prefix}: connector uses the accent`,
+        p.connectorColor,
+      );
+    }
+    const s = m.postStructure;
+    assertCond(Boolean(s), `${prefix}: post structure rendered`, s);
+    if (s) {
+      assertCond(
+        s.header && s.breadcrumb && s.comments && s.commentHeading,
+        `${prefix}: header, breadcrumb and comments stay intact`,
+        s,
+      );
+    }
+    assertCond(
+      m.smallMainTargets.length === 0,
+      `${prefix}: post controls are at least 44px`,
+      m.smallMainTargets,
+    );
+  }
+
   assertCond(
     m.uppercase.length === 0,
     `${prefix}: no all-caps outside the lock-badge exception`,
@@ -488,6 +614,15 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
   }
   if (route.requireCard) {
     assertCond(m.cards.length > 0, `${prefix}: at least one card found`, route.cards);
+  }
+
+  if (route.pullquote) {
+    await page.evalFn(`(() => {
+      const el = document.querySelector(".editorial-pullquote");
+      if (el) el.scrollIntoView({ block: "center", behavior: "instant" });
+      return Boolean(el);
+    })()`);
+    await sleep(200);
   }
 
   const shot = await cdp.call("Page.captureScreenshot", { format: "png" }, page.sessionId);
@@ -567,6 +702,7 @@ async function main() {
           cards: [".post-gate-card"],
           meta: ["article header"],
           sentence: [],
+          pullquote: true,
         },
         {
           label: "dashboard",

@@ -74,3 +74,14 @@ A feed card is a compact row, not a stack: the date sits in a small fixed-width 
 - `.feed-excerpt` — `margin: 10px 0 0`, `max-width: 64ch`, `font-family: var(--font-serif)`, `font-size: 1rem`, `line-height: 1.62`, `color: var(--text-muted)`.
 - `.feed-publication`, `.feed-lock-action`, `.feed-topic-chip` — `min-height: 44px` so every control in the row keeps the documented touch target.
 - `@media (max-width: 640px)` — `.feed-card` drops to `padding: 16px 18px 14px`; the marker column stays `4rem` so the date never reflows.
+
+## 10. Pull-quotes as tactics annotations
+
+A blockquote the writer authored is the only pull-quote the reader sees: the renderer wraps that blockquote in a figure with a mono label (`Margin note`) and a short diagonal accent line, the way a tactics diagram marks a run or a pass. The label and line are structural annotation, not football iconography. No quote is extracted from body text, and a post without a blockquote renders exactly as before. The quote keeps the reading face, the label keeps the mono face, and the line uses the existing accent token at the same low opacity as the rest of the system.
+
+- `.editorial-pullquote` — `position: relative`, `margin: 2em 0`, `padding: 0 0 0 2rem`.
+- `.editorial-pullquote-label` — `margin: 0 0 0.6rem`, `font-family: var(--font-mono)`, `font-size: 0.625rem`, `line-height: 1.4`, `color: var(--text-faint)`.
+- `.editorial-pullquote-label::before` — `content: ""`, `position: absolute`, `left: 0.15rem`, `top: 0.55rem`, `width: 1.35rem`, `height: 1px`, `background: var(--accent)`, `opacity: 0.55`, `transform: rotate(34deg)`, `transform-origin: left center`.
+- `.editorial-pullquote blockquote` — `margin: 0`, `padding: 0`, `border: 0`, `color: var(--text-primary)`, `font-family: var(--font-serif)`, `font-size: 1.125rem`, `font-style: normal`, `line-height: 1.6`.
+- `.editorial-pullquote blockquote p` — `margin: 0 0 0.85em`; `p:last-child` drops to `0`.
+- **Rule:** the figure is emitted only for an authored `<blockquote>`; a body without one gets no label, no line, and no wrapper.

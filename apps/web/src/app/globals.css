@@ -2058,6 +2058,52 @@ body {
   font-style: italic;
 }
 
+.editorial-pullquote {
+  position: relative;
+  margin: 2em 0;
+  padding: 0 0 0 2rem;
+}
+
+.editorial-pullquote-label {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  color: var(--text-faint);
+}
+
+.editorial-pullquote-label::before {
+  content: "";
+  position: absolute;
+  left: 0.15rem;
+  top: 0.55rem;
+  width: 1.35rem;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0.55;
+  transform: rotate(34deg);
+  transform-origin: left center;
+}
+
+.editorial-pullquote blockquote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-style: normal;
+  line-height: 1.6;
+}
+
+.editorial-pullquote blockquote p {
+  margin: 0 0 0.85em;
+}
+
+.editorial-pullquote blockquote p:last-child {
+  margin-bottom: 0;
+}
+
 .editorial-reading code {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.87em;
