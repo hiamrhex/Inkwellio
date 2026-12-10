@@ -45,7 +45,7 @@ const ARTICLES: readonly Article[] = [
       "The reason was not intensity but distance. The second line of the press stood a half-step too high, so the gap between front and middle units stretched to almost fourteen metres. A six can normally cover that in a stride and a half, but only if the first pass is delayed. Here the ball left early, before the winger had finished narrowing the angle, and the pressing trap became a shape rather than a threat.",
       "What changed after the break was the timing of the second jump. The attacking midfielder began holding his position until the ball travelled, then stepped onto the nearest receiving angle instead of the ball itself. That small adjustment turned the same formation into a genuine trap. Two turnovers in the following six minutes came from identical situations: wide receiver, inside shoulder, pass across body, intercepted.",
       "> Pressing patterns are usually taught as arrows on a board and rarely as distances between lines.",
-      "The lesson for anyone coaching this age group is unglamorous. If the first and second units are not within six or seven metres of one another, the� shape will always leave a lane. the players who make a press work are often the ones who wait longest before they run.",
+      "The lesson for anyone coaching this age group is unglamorous. If the first and second units are not within six or seven metres of one another, the shape will always leave a lane. The players who make a press work are often the ones who wait longest before they run.",
     ],
   },
   {
