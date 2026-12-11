@@ -488,9 +488,7 @@ export function StudioEditor({
   const statusDotColor =
     saveIndicator === "conflict" || saveIndicator === "failed"
       ? "var(--status-amber)"
-      : status === "published"
-        ? "var(--status-live)"
-        : "var(--text-faint)";
+      : "var(--text-faint)";
 
   const actionsLocked = busyAction !== null || cooldownSeconds > 0;
   const signInHref = `/sign-in?next=${encodeURIComponent(`/studio/${postId}`)}`;

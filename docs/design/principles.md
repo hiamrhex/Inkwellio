@@ -85,3 +85,16 @@ A blockquote the writer authored is the only pull-quote the reader sees: the ren
 - `.editorial-pullquote blockquote` — `margin: 0`, `padding: 0`, `border: 0`, `color: var(--text-primary)`, `font-family: var(--font-serif)`, `font-size: 1.125rem`, `font-style: normal`, `line-height: 1.6`.
 - `.editorial-pullquote blockquote p` — `margin: 0 0 0.85em`; `p:last-child` drops to `0`.
 - **Rule:** the figure is emitted only for an authored `<blockquote>`; a body without one gets no label, no line, and no wrapper.
+
+## 11. Studio as a notebook
+
+The studio is a notebook, not a form. The status line reports save health in the mono face, small and faint, with a dot that stays neutral unless something is wrong: colour appears only for a conflict or a failed save, never for a successful one. The writing surface carries the page. The title sits in the display serif and the story body uses the same reading face, size and line height as the published post, on bare canvas with no card, fill or border. Chrome stays at the edges: the back link and the settings toggle are text-only targets, and the only bordered control in the bar is the write/preview switch. Nothing inside the measure competes with the words.
+
+- `.studio-topbar-status` — `font-size: 0.6875rem`, `color: var(--text-faint)`, `gap: 0.5rem`.
+- `.studio-status-dot` — `width: 5px`, `height: 5px`, `opacity: 0.7`.
+- `.studio-back-link` — `border: 0`, `color: var(--text-muted)`; hover `background: var(--bg-surface1)`.
+- `.studio-inspector-toggle` — `border: 0`; hover `background: var(--bg-surface1)`.
+- `.studio-title-input` — `border: 0`, `border-bottom: 1px solid transparent` (`focus`: `border-bottom-color: var(--border-hairline)`), `background: transparent`, `font-family: var(--font-display)`, `font-size: clamp(2rem, 4vw, 2.75rem)`, `line-height: 1.12`.
+- `.studio-story-textarea` — `border: 0`, `background: transparent`, `font-family: var(--font-editorial), var(--font-newsreader), Georgia, serif`, `font-size: 1.0625rem`, `line-height: 1.7`, `min-height: 64vh`.
+- **Rule:** the dot encodes save health, not publication state — `var(--text-faint)` normally, `var(--status-amber)` on conflict or failure, never `var(--status-live)`.
+- **Rule:** rendering only. Autosave timing, the visibility drawer, slug rename, topics, preview, byte limits and Ctrl+S keep their behaviour.

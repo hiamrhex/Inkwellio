@@ -17,6 +17,14 @@
  *     publication share the mono face, the title is display-face at >= 26px,
  *     the excerpt is reading-face, every feed control is at least 44px, and
  *     the follow, lock and comment-count states stay coherent;
+ *   - on the post page, an authored blockquote renders the tactics pull-quote
+ *     with a mono label and a low-opacity accent connector, while the header,
+ *     breadcrumb and comments stay intact;
+ *   - on /studio/[postId], the status line is 11px mono faint with a neutral
+ *     dot, the story field owns the viewport on bare canvas, a real edit
+ *     autosaves over PUT /draft and reports Saved, preview swaps the textarea
+ *     and restores it, and the settings drawer opens as a visible panel with a
+ *     reachable Close control and closes on Escape;
  *   - the page has no horizontal overflow.
  *
  * State-only cards that a seeded account cannot render (dashboard onboarding,
@@ -78,6 +86,7 @@ function makeCdp(wsUrl) {
   const ws = new WebSocket(wsUrl);
   let nextId = 1;
   const pending = new Map();
+  const listeners = new Set();
   ws.addEventListener("message", (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.id && pending.has(msg.id)) {
@@ -85,7 +94,9 @@ function makeCdp(wsUrl) {
       pending.delete(msg.id);
       if (msg.error) reject(new Error(msg.error.message));
       else resolve(msg.result);
+      return;
     }
+    if (msg.method) for (const listener of listeners) listener(msg);
   });
   const ready = new Promise((r) => ws.addEventListener("open", r));
   const call = async (method, params = {}, sessionId = undefined) => {
@@ -98,7 +109,11 @@ function makeCdp(wsUrl) {
       ws.send(JSON.stringify(payload));
     });
   };
-  return { ws, call };
+  const on = (listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  return { ws, call, on };
 }
 
 async function startServer(port) {
@@ -367,6 +382,8 @@ function measureScript(route) {
     for (const el of all("main a, main button, main textarea, main input, main select")) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
+      // Radios and checkboxes are not touch targets; their wrapping label is.
+      if (el.tagName === "INPUT" && /^(radio|checkbox)$/.test(el.type)) continue;
       const cls = String(el.className || "");
       // Text links inherit the page's inline-link convention; only explicitly
       // sized links (breadcrumb, min-h-*) count as touch controls here.
@@ -386,6 +403,34 @@ function measureScript(route) {
         });
       }
     }
+    const studioSheet = document.querySelector(".studio-writing-sheet");
+    const studioLayout = studioSheet
+      ? (() => {
+          const status = document.querySelector(".studio-topbar-status");
+          const dot = document.querySelector(".studio-status-dot");
+          const title = document.querySelector(".studio-title-input");
+          const body = document.querySelector(".studio-story-textarea");
+          const back = document.querySelector(".studio-back-link");
+          const inspector = document.querySelector(".studio-inspector-toggle");
+          return {
+            statusSize: status ? parseFloat(cs(status).fontSize) : null,
+            statusFamily: status ? cs(status).fontFamily : null,
+            statusText: status ? text(status) : null,
+            dotWidth: dot ? Math.round(dot.getBoundingClientRect().width) : null,
+            dotOpacity: dot ? cs(dot).opacity : null,
+            dotStyle: dot ? dot.getAttribute("style") : null,
+            titleFamily: title ? cs(title).fontFamily : null,
+            bodyFamily: body ? cs(body).fontFamily : null,
+            bodySize: body ? parseFloat(cs(body).fontSize) : null,
+            bodyLineHeight: body ? parseFloat(cs(body).lineHeight) : null,
+            bodyBorder: body ? cs(body).borderTopWidth : null,
+            bodyBg: body ? cs(body).backgroundColor : null,
+            bodyHeight: body ? Math.round(body.getBoundingClientRect().height) : null,
+            backBorder: back ? cs(back).borderTopWidth : null,
+            inspectorBorder: inspector ? cs(inspector).borderTopWidth : null,
+          };
+        })()
+      : null;
     const doc = document.documentElement;
     return {
       theme: doc.getAttribute("data-theme"),
@@ -402,6 +447,7 @@ function measureScript(route) {
       pullquoteLayout,
       postStructure,
       smallMainTargets,
+      studioLayout,
     };
   })()`;
 }
@@ -625,6 +671,229 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
     await sleep(200);
   }
 
+  if (route.studio) {
+    const requests = [];
+    const off = cdp.on((msg) => {
+      if (msg.sessionId !== page.sessionId) return;
+      if (msg.method === "Network.requestWillBeSent") {
+        requests.push({ method: msg.params.request.method, url: msg.params.request.url });
+      }
+    });
+
+    const s = m.studioLayout;
+    assertCond(Boolean(s), `${prefix}: studio writing surface rendered`, s);
+    if (s) {
+      assertCond(s.statusSize === 11, `${prefix}: status line is 11px`, s.statusSize);
+      assertCond(
+        /IBM Plex Mono|monospace/.test(s.statusFamily || ""),
+        `${prefix}: status line is mono`,
+        s.statusFamily,
+      );
+      assertCond(
+        !/--status-live/.test(s.dotStyle || ""),
+        `${prefix}: status dot is neutral, not live green`,
+        s.dotStyle,
+      );
+      assertCond(s.dotWidth === 5, `${prefix}: status dot is 5px`, s.dotWidth);
+      assertCond(s.dotOpacity === "0.7", `${prefix}: status dot is quiet`, s.dotOpacity);
+      assertCond(
+        /Instrument Serif|serif/.test(s.titleFamily || ""),
+        `${prefix}: title uses the display face`,
+        s.titleFamily,
+      );
+      assertCond(
+        /Newsreader|serif/.test(s.bodyFamily || ""),
+        `${prefix}: story uses the reading face`,
+        s.bodyFamily,
+      );
+      assertCond(
+        s.bodySize === 17,
+        `${prefix}: story is 17px like the published post`,
+        s.bodySize,
+      );
+      assertCond(
+        s.bodyBorder === "0px",
+        `${prefix}: story field has no border`,
+        s.bodyBorder,
+      );
+      assertCond(
+        s.bodyBg === "rgba(0, 0, 0, 0)",
+        `${prefix}: story field sits on bare canvas`,
+        s.bodyBg,
+      );
+      assertCond(
+        s.backBorder === "0px",
+        `${prefix}: back link is text-only chrome`,
+        s.backBorder,
+      );
+      assertCond(
+        s.inspectorBorder === "0px",
+        `${prefix}: settings toggle is text-only chrome`,
+        s.inspectorBorder,
+      );
+      assertCond(
+        s.bodyHeight >= 480,
+        `${prefix}: story field owns the viewport`,
+        s.bodyHeight,
+      );
+    }
+    assertCond(
+      m.smallMainTargets.length === 0,
+      `${prefix}: studio controls are at least 44px`,
+      m.smallMainTargets,
+    );
+
+    const typed = await page.evalFn(`(() => {
+      const setValue = (el, value) => {
+        const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const descriptor = Object.getOwnPropertyDescriptor(proto, "value");
+        descriptor.set.call(el, value);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      const title = document.querySelector("#post-title");
+      const body = document.querySelector("#post-body");
+      if (!title || !body) return false;
+      setValue(title, "CDP scratch draft");
+      setValue(body, "CDP scratch body for the ${viewport.label.toLowerCase()} ${theme} notebook check.");
+      return true;
+    })()`);
+    assertCond(typed, `${prefix}: typed into the title and story`, typed);
+
+    let autosaved = false;
+    let statusAfter = null;
+    for (let i = 0; i < 48 && !autosaved; i++) {
+      await sleep(250);
+      statusAfter = await page.evalFn(
+        `(() => { const el = document.querySelector(".studio-topbar-status"); return el ? el.textContent.replace(/\\s+/g, " ").trim() : null; })()`,
+      );
+      autosaved =
+        /Saved/.test(statusAfter || "") &&
+        requests.some((r) => r.method === "PUT" && r.url.includes("/draft"));
+    }
+    assertCond(
+      autosaved,
+      `${prefix}: autosave sent a draft PUT and reported Saved`,
+      {
+        status: statusAfter,
+        puts: requests.filter((r) => r.method === "PUT").map((r) => r.url),
+      },
+    );
+
+    const previewClicked = await page.evalFn(`(() => {
+      const button = [...document.querySelectorAll(".studio-mode-btn")].find((el) => el.textContent.trim() === "Preview");
+      if (button) button.click();
+      return Boolean(button);
+    })()`);
+    await sleep(300);
+    const previewState = await page.evalFn(`(() => {
+      const pane = document.querySelector(".studio-preview-pane");
+      const button = [...document.querySelectorAll(".studio-mode-btn")].find((el) => el.textContent.trim() === "Preview");
+      return {
+        pane: Boolean(pane),
+        text: pane ? pane.textContent.replace(/\\s+/g, " ").trim().slice(0, 80) : null,
+        pressed: button ? button.getAttribute("aria-pressed") : null,
+        textarea: Boolean(document.querySelector(".studio-story-textarea")),
+      };
+    })()`);
+    assertCond(previewClicked, `${prefix}: clicked Preview`, previewClicked);
+    assertCond(
+      previewState.pane &&
+        previewState.pressed === "true" &&
+        !previewState.textarea &&
+        /CDP scratch body/.test(previewState.text || ""),
+      `${prefix}: preview renders the story and swaps the textarea`,
+      previewState,
+    );
+
+    const writeClicked = await page.evalFn(`(() => {
+      const button = [...document.querySelectorAll(".studio-mode-btn")].find((el) => el.textContent.trim() === "Write");
+      if (button) button.click();
+      return Boolean(button);
+    })()`);
+    await sleep(300);
+    const writeState = await page.evalFn(`(() => {
+      const body = document.querySelector(".studio-story-textarea");
+      return { body: Boolean(body), value: body ? body.value.slice(0, 60) : null };
+    })()`);
+    assertCond(
+      writeClicked && writeState.body && /CDP scratch body/.test(writeState.value || ""),
+      `${prefix}: Write restores the story text`,
+      writeState,
+    );
+
+    const opened = await page.evalFn(`(() => {
+      const trigger = document.querySelector(".studio-inspector-toggle");
+      if (trigger) trigger.click();
+      return Boolean(trigger);
+    })()`);
+    await sleep(350);
+    const drawerOpen = await page.evalFn(`(() => {
+      const drawer = document.querySelector("#studio-settings-drawer");
+      const trigger = document.querySelector(".studio-inspector-toggle");
+      const close = drawer ? drawer.querySelector(".studio-drawer-head button") : null;
+      const drawerStyle = drawer ? getComputedStyle(drawer) : null;
+      return {
+        open: drawer ? drawer.getAttribute("data-open") : null,
+        ariaHidden: drawer ? drawer.getAttribute("aria-hidden") : null,
+        visibility: drawerStyle ? drawerStyle.visibility : null,
+        expanded: trigger ? trigger.getAttribute("aria-expanded") : null,
+        closeFocusable: close ? close.tabIndex >= 0 && !close.disabled : false,
+      };
+    })()`);
+    assertCond(
+      opened &&
+        drawerOpen.open === "true" &&
+        drawerOpen.ariaHidden === "false" &&
+        drawerOpen.visibility === "visible" &&
+        drawerOpen.expanded === "true" &&
+        drawerOpen.closeFocusable,
+      `${prefix}: settings drawer opens with a reachable Close control`,
+      drawerOpen,
+    );
+
+    await cdp.call(
+      "Input.dispatchKeyEvent",
+      {
+        type: "keyDown",
+        key: "Escape",
+        code: "Escape",
+        windowsVirtualKeyCode: 27,
+        nativeVirtualKeyCode: 27,
+      },
+      page.sessionId,
+    );
+    await cdp.call(
+      "Input.dispatchKeyEvent",
+      {
+        type: "keyUp",
+        key: "Escape",
+        code: "Escape",
+        windowsVirtualKeyCode: 27,
+        nativeVirtualKeyCode: 27,
+      },
+      page.sessionId,
+    );
+    await sleep(350);
+    const drawerClosed = await page.evalFn(`(() => {
+      const drawer = document.querySelector("#studio-settings-drawer");
+      const trigger = document.querySelector(".studio-inspector-toggle");
+      return {
+        open: drawer ? drawer.getAttribute("data-open") : null,
+        expanded: trigger ? trigger.getAttribute("aria-expanded") : null,
+        focus: document.activeElement ? (document.activeElement.textContent || "").trim().slice(0, 24) : null,
+      };
+    })()`);
+    assertCond(
+      drawerClosed.open === "false" &&
+        drawerClosed.expanded === "false" &&
+        drawerClosed.focus === "Post settings",
+      `${prefix}: Escape closes the drawer and returns focus`,
+      drawerClosed,
+    );
+
+    off();
+  }
+
   const shot = await cdp.call("Page.captureScreenshot", { format: "png" }, page.sessionId);
   const file = `design-tells-${route.label}-${viewport.label.toLowerCase()}-${theme}.png`;
   fs.writeFileSync(path.join(LOG_DIR, file), Buffer.from(shot.data, "base64"));
@@ -632,19 +901,44 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
   await page.close();
 }
 
-async function studioPostId() {
+async function ensureScratchDraft(base, cookie) {
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   try {
-    const res = await pool.query(
+    const existing = await pool.query(
       `select p.id
          from posts p
-         join publications pub on pub.id = p.publication_id
-        where pub.slug = $1 and p.slug = $2
+         join draft_state d on d.post_id = p.id
+        where d.title = $1 and p.status = 'draft'
         limit 1`,
-      ["full-time-notes", "away-day-at-the-rainy-ground"],
+      ["CDP scratch draft"],
     );
-    if (res.rowCount === 0) throw new Error("seeded studio post not found");
-    return res.rows[0].id;
+    if ((existing.rowCount ?? 0) > 0) return existing.rows[0].id;
+
+    const publication = await pool.query(
+      `select id from publications where slug = $1 limit 1`,
+      ["full-time-notes"],
+    );
+    if ((publication.rowCount ?? 0) === 0) {
+      throw new Error("seeded studio publication not found");
+    }
+
+    const res = await fetch(`${base}/api/posts`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        origin: base,
+        referer: `${base}/dashboard`,
+        cookie: `${cookie.name}=${cookie.value}`,
+      },
+      body: JSON.stringify({ publicationId: publication.rows[0].id }),
+    });
+    if (res.status !== 201) {
+      throw new Error(
+        `scratch draft create failed: ${res.status} ${(await res.text()).slice(0, 160)}`,
+      );
+    }
+    return (await res.json()).id;
   } finally {
     await pool.end();
   }
@@ -654,7 +948,6 @@ async function main() {
   if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is required (migrated + seeded; see file header)");
   }
-  const postId = await studioPostId();
   const port = await freePort();
   const cdpPort = await freePort();
   const base = `http://127.0.0.1:${port}`;
@@ -664,6 +957,7 @@ async function main() {
   try {
     const cookie = await signIn(base);
     console.log(`sign-in ok: cookie=${cookie.name} set=true`);
+    const studioId = await ensureScratchDraft(base, cookie);
     const started = await startChrome(cdpPort, profileDir, port);
     chrome = started.proc;
     const cdp = makeCdp(started.wsUrl);
@@ -716,10 +1010,11 @@ async function main() {
         },
         {
           label: "studio",
-          path: `/studio/${postId}`,
+          path: `/studio/${studioId}`,
           cards: [".studio-prose-card"],
           meta: [".studio-topbar-status", ".studio-sheet-footer"],
           sentence: [],
+          studio: true,
         },
         {
           label: "settings",
