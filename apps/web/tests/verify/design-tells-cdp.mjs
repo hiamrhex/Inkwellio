@@ -6,6 +6,9 @@
  *   DATABASE_URL=postgresql://postgres@127.0.0.1:55432/inkwellio \
  *     node apps/web/tests/verify/design-tells-cdp.mjs
  *
+ * Set `CDP_ROUTES=studio,post` to run only the named routes (comma-separated);
+ * unset runs every route.
+ *
  * Across every affected route, in dark and light, at desktop and mobile:
  *   - no element renders `text-transform: uppercase` outside
  *     .post-lock-badge / .post-gate-badge;
@@ -851,6 +854,32 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
       drawerOpen,
     );
 
+    const drawerFocus = await page.evalFn(`new Promise((resolve) => {
+      const close = document.querySelector(".studio-drawer-head button");
+      const started = performance.now();
+      const describe = () => {
+        const active = document.activeElement;
+        return {
+          isClose: active === close,
+          tag: active ? active.tagName : null,
+          text: active ? (active.textContent || "").trim().slice(0, 24) : null,
+        };
+      };
+      const check = () => {
+        if (describe().isClose || performance.now() - started > 750) {
+          resolve(describe());
+          return;
+        }
+        requestAnimationFrame(check);
+      };
+      check();
+    })`);
+    assertCond(
+      drawerFocus.isClose,
+      `${prefix}: focus moves into the drawer once it is visible`,
+      drawerFocus,
+    );
+
     await cdp.call(
       "Input.dispatchKeyEvent",
       {
@@ -1039,13 +1068,24 @@ async function main() {
           sentence: [],
         },
       ];
+      const routeFilter = (process.env.CDP_ROUTES || "")
+        .split(",")
+        .map((label) => label.trim())
+        .filter(Boolean);
+      const selectedRoutes =
+        routeFilter.length === 0
+          ? routes
+          : routes.filter((route) => routeFilter.includes(route.label));
+      if (selectedRoutes.length === 0) {
+        throw new Error(`CDP_ROUTES matched no route: ${routeFilter.join(",")}`);
+      }
       const viewports = [
         { label: "Desktop", width: 1440, height: 900, dpr: 1, mobile: false },
         { label: "Mobile", width: 390, height: 844, dpr: 2, mobile: true },
       ];
       for (const theme of ["dark", "light"]) {
         for (const viewport of viewports) {
-          for (const route of routes) {
+          for (const route of selectedRoutes) {
             await runCase(cdp, base, cookie, route, viewport, theme);
           }
         }

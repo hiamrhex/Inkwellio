@@ -163,6 +163,15 @@ describe("chrome gives way to the writing surface", () => {
   });
 });
 
+describe("the drawer takes focus once it is visible", () => {
+  it("waits for the visibility transition before focusing Close", () => {
+    expect(editor).toContain("drawerRef");
+    expect(editor).toMatch(/ref=\{drawerRef\}/);
+    expect(editor).toContain("requestAnimationFrame");
+    expect(editor).toContain('getComputedStyle(drawer).visibility === "visible"');
+  });
+});
+
 describe("behaviour is untouched", () => {
   it("keeps the debounce, autosave, Ctrl+S and drawer wiring", () => {
     expect(editor).toContain("1_500");

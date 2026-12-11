@@ -121,6 +121,7 @@ export function StudioEditor({
   const saveShortcutRef = useRef<() => void>(() => {});
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const settingsCloseRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (initialCuratedTopics.length > 0) return;
@@ -145,7 +146,25 @@ export function StudioEditor({
 
   useEffect(() => {
     if (!settingsOpen) return undefined;
-    settingsCloseRef.current?.focus();
+    const drawer = drawerRef.current;
+    let frame = 0;
+    let attempts = 0;
+    // The drawer starts hidden and only becomes focusable once its visibility
+    // transition has begun, so focusing straight away silently drops focus on
+    // <body>. Wait for the computed style to report visible instead of guessing
+    // at a duration.
+    const focusWhenVisible = () => {
+      frame = 0;
+      const visible =
+        !drawer || getComputedStyle(drawer).visibility === "visible";
+      if (!visible && attempts < 60) {
+        attempts += 1;
+        frame = requestAnimationFrame(focusWhenVisible);
+        return;
+      }
+      settingsCloseRef.current?.focus();
+    };
+    frame = requestAnimationFrame(focusWhenVisible);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSettingsOpen(false);
@@ -153,7 +172,10 @@ export function StudioEditor({
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      if (frame !== 0) cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [settingsOpen]);
 
   const titleChars = codePointLength(title);
@@ -810,6 +832,7 @@ export function StudioEditor({
       ) : null}
 
       <aside
+        ref={drawerRef}
         id="studio-settings-drawer"
         className="studio-drawer"
         data-open={settingsOpen ? "true" : "false"}
