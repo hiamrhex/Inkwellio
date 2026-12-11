@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ReaderChrome } from "@/components/reader-chrome";
+import { ScoresStrip } from "@/components/scores/scores-strip";
+import { getScoresSnapshot } from "@/modules/scores";
 import { withPublicDbTimeout } from "@/modules/search";
 import { listTopics } from "@/modules/topics";
 
@@ -24,6 +26,9 @@ const PAGE_STYLE: CSSProperties = {
 async function TopicsDirectoryView() {
   let topics: Awaited<ReturnType<typeof listTopics>> = [];
   let unavailable = false;
+  // Overlap the provider request with the directory query; a slow provider
+  // must not add its latency to the topics list.
+  const scoresPromise = getScoresSnapshot();
 
   try {
     topics = await withPublicDbTimeout((executor) => listTopics(executor));
@@ -45,12 +50,16 @@ async function TopicsDirectoryView() {
     );
   }
 
+  const scores = await scoresPromise;
+
   return (
     <main id="main-content" className="mx-auto px-6 py-12" style={PAGE_STYLE}>
       <header className="topics-header">
         <h1 className="topics-title">Topics</h1>
         <p className="topics-subtitle">Curated football writing channels</p>
       </header>
+
+      <ScoresStrip snapshot={scores} />
 
       {topics.length === 0 ? (
         <p className="topics-empty">No topics available yet.</p>
