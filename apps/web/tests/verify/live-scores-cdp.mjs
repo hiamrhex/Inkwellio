@@ -528,6 +528,11 @@ async function main() {
         );
         assertCond(request.token === "cdp-test-key", `${prefix}: sent the env key`, request.token);
       }
+      assertCond(
+        mock.seen.length === 1,
+        `${prefix}: four page loads shared one upstream call`,
+        mock.seen.length,
+      );
     } finally {
       try {
         cdp.ws.close();
