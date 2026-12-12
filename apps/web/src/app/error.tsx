@@ -27,7 +27,10 @@ export default function RouteError({
         color: "var(--fg, var(--text-primary))",
       }}
     >
-      <h1 className="font-serif text-2xl font-medium tracking-tight">
+      <h1
+        className="text-2xl font-medium tracking-tight"
+        style={{ fontFamily: "var(--font-display)" }}
+      >
         Something went wrong
       </h1>
       <p

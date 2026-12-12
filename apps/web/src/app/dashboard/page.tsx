@@ -46,7 +46,10 @@ async function DashboardLoader({
           color: "var(--text-primary)",
         }}
       >
-        <h1 className="font-serif text-2xl font-semibold">
+        <h1
+          className="text-2xl font-semibold"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
           Dashboard temporarily unavailable
         </h1>
         <p className="max-w-md text-sm" style={{ color: "var(--text-muted)" }}>
