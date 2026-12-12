@@ -19,6 +19,9 @@ Owner rule, 19 November 2026: **never leave more than two unpushed commits.**
    The only exception requiring explicit human approval first is any live Neon
    DDL or migration. Force-push and hook bypass remain forbidden outright,
    per item 4 above — not something approval can unlock.
+7. Never add a Co-Authored-By trailer, 'Generated with' footer, or any AI/tool
+   attribution line to commit messages, regardless of which agent or model is
+   committing.
 
 This supersedes both the WP0 brief's "commit locally, never push" and the
 18 November "push after every commit" rule.

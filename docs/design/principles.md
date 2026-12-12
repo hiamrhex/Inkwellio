@@ -98,3 +98,35 @@ The studio is a notebook, not a form. The status line reports save health in the
 - `.studio-story-textarea` — `border: 0`, `background: transparent`, `font-family: var(--font-editorial), var(--font-newsreader), Georgia, serif`, `font-size: 1.0625rem`, `line-height: 1.7`, `min-height: 64vh`.
 - **Rule:** the dot encodes save health, not publication state — `var(--text-faint)` normally, `var(--status-amber)` on conflict or failure, never `var(--status-live)`.
 - **Rule:** rendering only. Autosave timing, the visibility drawer, slug rename, topics, preview, byte limits and Ctrl+S keep their behaviour.
+
+## 12. Live scores as a quiet strip
+
+The topics directory gains one strip of live and recent football scores for the top five European leagues, because a reader arriving at a topics page is usually arriving on a matchday. The strip is a reading aid, not a product surface: it sits under the page header and above the topic grid, states real fixtures only, and never competes with the directory. It is deliberately not on the landing page, and it adds no new colour, type or radius token. Scores are data, so they take the mono face and tabular figures, the same convention the handle and feed date already set.
+
+### Data source and window
+- **Provider:** football-data.org v4 (`/matches`), one request for the five competition codes `PL`, `PD`, `SA`, `BL1`, `FL1`.
+- **Window:** yesterday through tomorrow, so a match that finished late, a live match, and the next fixture all appear without a second request.
+- **Selection:** live matches first (`IN_PLAY`, `PAUSED`), then the most recently finished, then the next scheduled kick-offs, capped at `10` rows in competition order `PL`, `PD`, `SA`, `BL1`, `FL1`.
+- **Config:** `FOOTBALL_DATA_API_KEY` is required to show the strip and is read from the environment only, never committed. `FOOTBALL_DATA_API_URL` overrides the provider base URL for offline verification and tests; its default is the public v4 endpoint.
+
+### Surface and type
+- `.scores-strip` — flat bordered card: `background: var(--bg-surface1)`, `border: 1px solid var(--border-hairline)`, `border-radius: var(--radius-card)`, **no** `box-shadow`, `padding: 18px 22px`, `margin-bottom: 32px`, `min-width: 0`.
+- `.scores-strip-heading` — `font-family: var(--font-mono)`, `font-size: 0.6875rem`, `line-height: 1.4`, `color: var(--text-faint)`, sentence case.
+- `.scores-league` — `font-family: var(--font-mono)`, `font-size: 0.625rem`, `line-height: 1.4`, `color: var(--text-faint)`, sentence case, one line above its matches.
+- `.scores-row` — `display: grid`, `grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)`, `column-gap: 12px`, `align-items: baseline`, `padding: 8px 0`, separated by `border-top: 1px solid var(--border-hairline)` after the first row. Team names use `var(--font-sans)`, `font-size: 0.875rem`, and `min-width: 0` with truncation so a long name never widens the page.
+- `.scores-team-home` — right aligned; `.scores-team-away` — left aligned.
+- `.scores-score` — `font-family: var(--font-mono)`, `font-variant-numeric: tabular-nums`, `font-size: 0.875rem`, `color: var(--text-primary)`, fixed `min-width: 3.5rem`, centred; a fixture with no score renders `vs` in `var(--text-faint)` instead of a fabricated `0–0`.
+- `.scores-status` — `font-family: var(--font-mono)`, `font-size: 0.625rem`, `line-height: 1.4`, `color: var(--text-faint)`. Live status is the only accent use: `.scores-live-dot` is a `5px` dot in `var(--status-live)` at `0.7` opacity plus a sentence-case `Live` label. Finished shows `FT`; scheduled shows the kick-off time in the reader's locale.
+- **No all-caps, joined meta strings, or appended arrows.** League and status labels stay sentence case, and no row joins fields with `·` or an em dash.
+
+### States and failure
+- **No key:** render nothing. The strip is a feature flag, not an error.
+- **Configured but unreachable, non-200, malformed, or timed out (`5s`):** render the quiet `.scores-unavailable` line (`Scores unavailable`, mono, `var(--text-faint)`) and let the directory render normally. A provider failure never throws out of the page, never logs the key, and never blocks `listTopics`.
+- **No matches in the window:** render nothing; an empty strip is noise.
+- **Caching:** the fetch may be cached for `60s`; a failure is not cached as an empty success.
+
+### Accessibility and layout
+- The strip is a `<section aria-labelledby="scores-heading">` with an `h2`; rows are a definition-free list, not a table, so screen readers hear `Home Team, score, Away Team, status` in order.
+- Any interactive element added later keeps the `>= 44px` target; the current strip contains none.
+- Zero horizontal overflow at `390px` and `1440px`: team columns truncate, the score column never grows, and the strip inherits the page inline padding.
+- No animation: the live dot is static so reduced-motion needs no special case.
