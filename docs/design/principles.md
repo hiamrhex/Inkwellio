@@ -121,9 +121,15 @@ The topics directory gains one strip of live and recent football scores for the 
 
 ### States and failure
 - **No key:** render nothing. The strip is a feature flag, not an error.
-- **Configured but unreachable, non-200, malformed, or timed out (`5s`):** render the quiet `.scores-unavailable` line (`Scores unavailable`, mono, `var(--text-faint)`) and let the directory render normally. A provider failure never throws out of the page, never logs the key, and never blocks `listTopics`.
+- **Configured but unreachable, non-200, rate-limited, malformed, or timed out (`5s`):** serve the last successful snapshot while it is at most `5 minutes` old. If there is no usable snapshot, render the quiet `.scores-unavailable` line (`Scores unavailable`, mono, `var(--text-faint)`). A provider failure never throws out of the page, never logs the key, and never blocks `listTopics`.
 - **No matches in the window:** render nothing; an empty strip is noise.
-- **Caching:** the fetch may be cached for `60s`; a failure is not cached as an empty success.
+
+### Caching and resilience
+- **Fresh window:** normalized successful snapshots are cached in memory for `75s` per server instance. A request inside that window returns the cached snapshot without contacting the provider.
+- **Single-flight:** concurrent cache misses share one in-flight provider request, so a burst of `/topics` loads produces one upstream call rather than one per visitor.
+- **Stale fallback:** if a refresh fails, the last successful snapshot is served while it is at most `5 minutes` old. The quiet unavailable state appears only when there is no usable snapshot.
+- **What is cached:** only snapshots with at least one match. Empty windows and failures are never cached as success, and a later successful refresh replaces the stale entry.
+- **Scope:** in-process memory only, per server instance; no shared cache or new infrastructure. The cache key includes the provider URL, key, and the yesterday-to-tomorrow window, so a midnight rollover starts a new entry.
 
 ### Accessibility and layout
 - The strip is a `<section aria-labelledby="scores-heading">` with an `h2`; rows are a definition-free list, not a table, so screen readers hear `Home Team, score, Away Team, status` in order.

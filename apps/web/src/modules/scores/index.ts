@@ -2,9 +2,9 @@
  * Live scores for the five biggest European leagues.
  *
  * football-data.org v4 is the provider. The module never throws at the page
- * boundary: a missing key hides the strip, and any provider problem resolves to
- * `unavailable` so `/topics` keeps rendering. Tests inject `fetchImpl`; no test
- * or CI run contacts the live API.
+ * boundary: a missing key hides the strip, and a failed refresh falls back to a
+ * recent cached snapshot before it reports `unavailable`, so `/topics` keeps
+ * rendering. Tests inject `fetchImpl`; no test or CI run contacts the live API.
  */
 
 export const COMPETITION_ORDER = ["PL", "PD", "SA", "BL1", "FL1"] as const;
@@ -46,25 +46,32 @@ export type GetScoresOptions = {
   readonly apiUrl?: string;
   readonly timeoutMs?: number;
   readonly useCache?: boolean;
+  readonly cacheTtlMs?: number;
+  readonly staleTtlMs?: number;
 };
 
 const DEFAULT_API_URL = "https://api.football-data.org/v4";
 const DEFAULT_TIMEOUT_MS = 5_000;
-const CACHE_MS = 60_000;
+const DEFAULT_CACHE_TTL_MS = 75_000;
+const DEFAULT_STALE_TTL_MS = 300_000;
 const MAX_ROWS = 10;
 const DAY_MS = 86_400_000;
 
+type OkSnapshot = Extract<ScoresSnapshot, { readonly kind: "ok" }>;
+
 type CacheEntry = {
   readonly key: string;
-  readonly snapshot: ScoresSnapshot;
-  readonly expiresAt: number;
+  readonly snapshot: OkSnapshot;
+  readonly fetchedAt: number;
 };
 
 let cache: CacheEntry | null = null;
+const inFlight = new Map<string, Promise<ScoresSnapshot>>();
 
-/** Drops the in-process cache. Exported for tests and manual verification. */
+/** Drops the in-process cache and any shared in-flight request. */
 export function clearScoresCache(): void {
   cache = null;
+  inFlight.clear();
 }
 
 function isoDay(date: Date): string {
@@ -196,35 +203,20 @@ function resolveUrl(options: GetScoresOptions): string {
   return raw.replace(/\/+$/, "");
 }
 
-/**
- * Fetches the live/recent score window for the top five leagues.
- *
- * Never throws: every failure resolves to `{ kind: "unavailable" }`. The result
- * is cached for 60 seconds only when it contains matches, so an outage is
- * retried on the next request rather than cached as an empty success.
- */
-export async function getScoresSnapshot(
-  options: GetScoresOptions = {},
-): Promise<ScoresSnapshot> {
-  const apiKey = resolveKey(options);
-  if (apiKey === null) {
-    return { kind: "hidden" };
-  }
+type ProviderRequest = {
+  readonly apiKey: string;
+  readonly url: string;
+  readonly fetchImpl: typeof fetch;
+  readonly timeoutMs: number;
+};
 
-  const apiUrl = resolveUrl(options);
-  const now = options.now ?? new Date();
-  const cacheKey = `${apiUrl}\n${apiKey}`;
-  const useCache = options.useCache !== false;
-
-  if (useCache && cache !== null && cache.key === cacheKey && now.getTime() < cache.expiresAt) {
-    return cache.snapshot;
-  }
-
-  const dateFrom = isoDay(new Date(now.getTime() - DAY_MS));
-  const dateTo = isoDay(new Date(now.getTime() + DAY_MS));
-  const url = `${apiUrl}/matches?competitions=${COMPETITION_ORDER.join(",")}&dateFrom=${dateFrom}&dateTo=${dateTo}`;
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+/** One provider round-trip. Never rejects; failures resolve to `unavailable`. */
+async function requestProviderSnapshot({
+  apiKey,
+  url,
+  fetchImpl,
+  timeoutMs,
+}: ProviderRequest): Promise<ScoresSnapshot> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -258,12 +250,7 @@ export async function getScoresSnapshot(
     if (parsed.length === 0) {
       return { kind: "hidden" };
     }
-
-    const snapshot: ScoresSnapshot = { kind: "ok", matches: parsed };
-    if (useCache) {
-      cache = { key: cacheKey, snapshot, expiresAt: now.getTime() + CACHE_MS };
-    }
-    return snapshot;
+    return { kind: "ok", matches: parsed };
   } catch {
     return { kind: "unavailable" };
   } finally {
@@ -271,4 +258,84 @@ export async function getScoresSnapshot(
       clearTimeout(timer);
     }
   }
+}
+
+/**
+ * Fetches the live/recent score window for the top five leagues.
+ *
+ * Never throws. A fresh cache hit returns immediately, concurrent misses share
+ * one upstream request, and a failed refresh serves the last successful
+ * snapshot while it is at most `staleTtlMs` old. Only when none of those apply
+ * does it resolve to `unavailable`.
+ */
+export async function getScoresSnapshot(
+  options: GetScoresOptions = {},
+): Promise<ScoresSnapshot> {
+  const apiKey = resolveKey(options);
+  if (apiKey === null) {
+    return { kind: "hidden" };
+  }
+
+  const apiUrl = resolveUrl(options);
+  const now = options.now ?? new Date();
+  const nowMs = now.getTime();
+  const useCache = options.useCache !== false;
+  const cacheTtlMs = options.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
+  const staleTtlMs = options.staleTtlMs ?? DEFAULT_STALE_TTL_MS;
+
+  const dateFrom = isoDay(new Date(nowMs - DAY_MS));
+  const dateTo = isoDay(new Date(nowMs + DAY_MS));
+  const cacheKey = `${apiUrl}\n${apiKey}\n${dateFrom}\n${dateTo}`;
+
+  if (useCache) {
+    const cached = cache;
+    if (cached !== null && cached.key === cacheKey) {
+      const age = nowMs - cached.fetchedAt;
+      if (age >= 0 && age < cacheTtlMs) {
+        return cached.snapshot;
+      }
+    }
+    const shared = inFlight.get(cacheKey);
+    if (shared !== undefined) {
+      return shared;
+    }
+  }
+
+  const url = `${apiUrl}/matches?competitions=${COMPETITION_ORDER.join(",")}&dateFrom=${dateFrom}&dateTo=${dateTo}`;
+  const request = requestProviderSnapshot({
+    apiKey,
+    url,
+    fetchImpl: options.fetchImpl ?? fetch,
+    timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  })
+    .then((snapshot) => {
+      if (snapshot.kind === "ok") {
+        if (useCache) {
+          cache = { key: cacheKey, snapshot, fetchedAt: nowMs };
+        }
+        return snapshot;
+      }
+
+      if (snapshot.kind === "unavailable" && useCache) {
+        const cached = cache;
+        if (cached !== null && cached.key === cacheKey) {
+          const age = nowMs - cached.fetchedAt;
+          if (age >= 0 && age <= staleTtlMs) {
+            return cached.snapshot;
+          }
+        }
+      }
+
+      return snapshot;
+    })
+    .finally(() => {
+      if (useCache) {
+        inFlight.delete(cacheKey);
+      }
+    });
+
+  if (useCache) {
+    inFlight.set(cacheKey, request);
+  }
+  return request;
 }
