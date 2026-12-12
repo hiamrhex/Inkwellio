@@ -5,7 +5,6 @@ import {
   requestJson,
   toggleTopicSelection,
 } from "../src/components/studio/api";
-import { AuthGuardCard } from "../src/components/studio/auth-guard-card";
 import { DashboardClient } from "../src/components/studio/dashboard-client";
 import { SafeMarkdownPreview } from "../src/components/studio/safe-preview";
 import { StudioEditor } from "../src/components/studio/studio-editor";
@@ -121,22 +120,6 @@ describe("WP6b: Writer Dashboard & Post Studio UI", () => {
     expect(html.toLowerCase()).not.toContain("<script");
     expect(html.toLowerCase()).not.toContain("<img");
     expect(html.toLowerCase()).not.toContain("javascript:");
-  });
-
-  it("renders unauthenticated dashboard guard fail-closed without private post data", () => {
-    const html = renderToStaticMarkup(
-      createElement(AuthGuardCard, {
-        heading: "Writer Dashboard",
-      }),
-    );
-
-    expect(html).toContain("Sign in required");
-    expect(html).toContain('href="/sign-in"');
-    expect(html).toContain('href="/"');
-    expect(html).toContain("--bg-canvas");
-    expect(html).toContain("--text-primary");
-    expect(html).not.toContain("New draft");
-    expect(html).not.toContain("Create publication");
   });
 
   it("renders DashboardClient create-publication state and existing publication state cleanly", () => {

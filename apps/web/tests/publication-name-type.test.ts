@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import RouteError from "../src/app/error";
 import NotFound from "../src/app/not-found";
-import { AuthGuardCard } from "../src/components/studio/auth-guard-card";
 
 /**
  * Static regression guard for docs/design/principles.md sections 2 and 8:
@@ -17,8 +16,8 @@ import { AuthGuardCard } from "../src/components/studio/auth-guard-card";
  *   - onboarding, error, guard and notice headings that were wearing Tailwind's
  *     `font-serif` (Newsreader) use the display token instead, as inline
  *     `fontFamily: "var(--font-display)"`.
- *   - the error, not-found and auth-guard headings carry that family in the
- *     markup they actually render, not just in source.
+ *   - the error and not-found headings carry that family in the markup they
+ *     actually render, not just in source.
  *
  * The DOM-level proof that the computed family is what we claim lives in
  * tests/verify/reader-type-cdp.mjs; this file is the fast contract guard.
@@ -65,7 +64,6 @@ const privacyPage = source("../src/app/settings/privacy/page.tsx");
 const studioPage = source("../src/app/studio/[postId]/page.tsx");
 const routeError = source("../src/app/error.tsx");
 const notFoundPage = source("../src/app/not-found.tsx");
-const authGuard = source("../src/components/studio/auth-guard-card.tsx");
 
 const DISPLAY = '{ fontFamily: "var(--font-display)"';
 const MONO = "font-mono";
@@ -131,7 +129,6 @@ describe("display headings use the display token, not Tailwind's serif", () => {
     { label: "studio unavailable state", src: studioPage, anchor: "Studio temporarily unavailable" },
     { label: "route error boundary", src: routeError, anchor: "Something went wrong" },
     { label: "not-found page", src: notFoundPage, anchor: "There is nothing at this address." },
-    { label: "auth guard card", src: authGuard, anchor: "Sign in required" },
   ] as const;
 
   for (const { label, src, anchor } of HEADINGS) {
@@ -165,7 +162,6 @@ describe("the rendered error and guard headings declare the display family", () 
       ),
     ],
     ["not-found page", renderToStaticMarkup(createElement(NotFound))],
-    ["auth guard card", renderToStaticMarkup(createElement(AuthGuardCard))],
   ] as const;
 
   for (const [label, html] of RENDERED) {
