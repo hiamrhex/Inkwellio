@@ -15,15 +15,17 @@
  *   - /studio/<id>     .studio-topbar-status    -> IBM Plex Mono
  *   - /settings/privacy publication-name <p>    -> IBM Plex Mono
  *   - /settings/privacy page h1                 -> Instrument Serif
+ *   - /<missing path>   page h1                 -> Instrument Serif
  *
  * It also re-checks the display/reading/UI roles on the same routes (feed card
  * title, post h1, editorial body, dashboard post title, studio title input) so
  * a fix here cannot quietly regress the type system, plus zero overflow.
  *
- * The other three display headings are state-only (dashboard onboarding,
- * erased-state, studio trash). They are covered by the source guard in
- * tests/publication-name-type.test.ts; this script covers every route state a
- * seeded account can actually render.
+ * The state-only display headings (dashboard onboarding, erased state, studio
+ * trash, the three temporary-unavailable branches and the route error boundary)
+ * have no seedable browser state. They are covered by the source/render guard
+ * in tests/publication-name-type.test.ts; this script covers every route state
+ * a seeded account can actually render.
  */
 import { spawn, execSync } from "node:child_process";
 import fs from "node:fs";
@@ -288,6 +290,7 @@ function measureScript() {
       studioTitle: pick(".studio-title-input"),
       settingsPublication: pick("main p.font-mono", "Full Time Notes"),
       settingsH1: pick("main h1"),
+      pageH1: pick("main h1"),
     };
   })()`;
 }
@@ -403,6 +406,11 @@ async function main() {
             ["settingsPublication", MONO, "IBM Plex Mono"],
             ["settingsH1", DISPLAY, "Instrument Serif"],
           ],
+        },
+        {
+          label: "not-found",
+          path: "/heading-check-missing-route",
+          expectations: [["pageH1", DISPLAY, "Instrument Serif"]],
         },
       ];
       const viewports = [

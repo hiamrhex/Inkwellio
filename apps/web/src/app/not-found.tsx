@@ -20,7 +20,10 @@ export default function NotFound() {
         color: "var(--fg, var(--text-primary))",
       }}
     >
-      <h1 className="font-serif text-2xl font-medium tracking-tight">
+      <h1
+        className="text-2xl font-medium tracking-tight"
+        style={{ fontFamily: "var(--font-display)" }}
+      >
         Not found
       </h1>
       <p

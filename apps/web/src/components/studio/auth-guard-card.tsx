@@ -34,7 +34,8 @@ export function AuthGuardCard({
         </div>
         <h1
           id="auth-required-title"
-          className="font-serif text-2xl font-semibold tracking-tight"
+          className="text-2xl font-semibold tracking-tight"
+          style={{ fontFamily: "var(--font-display)" }}
         >
           Sign in required
         </h1>
