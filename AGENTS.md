@@ -22,6 +22,10 @@ Owner rule, 19 November 2026: **never leave more than two unpushed commits.**
 7. Never add a Co-Authored-By trailer, 'Generated with' footer, or any AI/tool
    attribution line to commit messages, regardless of which agent or model is
    committing.
+8. When a task ships as a pull request (parallel-agent work), merge it via
+   `gh pr merge --squash` with a clean, attribution-free commit message — do
+   not leave merge-readiness as a manual step for the human unless the squash
+   reveals a genuine conflict requiring judgment.
 
 This supersedes both the WP0 brief's "commit locally, never push" and the
 18 November "push after every commit" rule.
