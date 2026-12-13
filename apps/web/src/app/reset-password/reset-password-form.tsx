@@ -158,7 +158,7 @@ export function ResetPasswordForm({
           aria-describedby={
             passwordError ? "reset-password-hint reset-new-password-error" : "reset-password-hint"
           }
-          placeholder="At least 8 characters"
+          placeholder="At least 10 characters"
         />
         <p id="reset-password-hint" className="auth-hint">
           {PASSWORD_HINT}

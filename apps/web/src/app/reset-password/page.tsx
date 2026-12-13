@@ -49,7 +49,7 @@ export default function ResetPasswordPage({ searchParams }: ResetPasswordPagePro
               Choose a new password
             </h1>
             <p className="auth-subtitle">
-              Pick a password between 8 and 128 characters. Updating it signs out other sessions.
+              Pick a password between 10 and 128 characters. Updating it signs out other sessions.
             </p>
           </div>
 
