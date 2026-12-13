@@ -348,6 +348,24 @@ describe("WP9 Step 2: sign-up / reset surface the exact server password message"
     const html = renderToStaticMarkup(createElement(ResetPasswordForm, { token: "tok" }));
     expect(html).toContain(PASSWORD_HINT);
   });
+
+  it("both password forms promise the enforced 10-character minimum in the placeholder", () => {
+    const resetHtml = renderToStaticMarkup(createElement(ResetPasswordForm, { token: "tok" }));
+    expect(resetHtml).toContain('placeholder="At least 10 characters"');
+    expect(resetHtml).not.toContain('placeholder="At least 8 characters"');
+
+    const signUpHtml = renderToStaticMarkup(createElement(SignUpForm));
+    expect(signUpHtml).toContain('placeholder="At least 10 characters"');
+  });
+
+  it("the reset page subtitle names the range the server enforces", () => {
+    const src = readFileSync(
+      path.join(root, "apps/web/src/app/reset-password/page.tsx"),
+      "utf8",
+    );
+    expect(src).toContain("between 10 and 128 characters");
+    expect(src).not.toContain("between 8 and 128");
+  });
 });
 describe("WP9 reading surfaces: classes are styled and controls meet the 44px target", () => {
   const css = readFileSync(path.join(root, "apps/web/src/app/globals.css"), "utf8");
