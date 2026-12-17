@@ -37,6 +37,7 @@
   /* 60/35/5 palette: deep black, elevated cards & white ink, 5% emerald pinch */
   --status-live:      #10b981;
   --status-amber:     #ffd60a;
+  --status-danger:    #ef4444;
   --focus-ring:       #10b981;
   --accent-focus:     var(--focus-ring);
   --accent:           #10b981;
@@ -114,6 +115,7 @@
 
   --status-live:      #0f766e;
   --status-amber:     #b45309;
+  --status-danger:    #b91c1c;
   --focus-ring:       #0f766e;
   --accent-focus:     var(--focus-ring);
   --accent:           #0f766e;
@@ -150,6 +152,7 @@
     --logo-body:        #0b0c10;
     --status-live:      #0f766e;
     --status-amber:     #b45309;
+    --status-danger:    #b91c1c;
     --focus-ring:       #0f766e;
     --accent-focus:     var(--focus-ring);
     --accent:           #0f766e;
@@ -5205,11 +5208,7 @@ body {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.8125rem;
-  color: #ef4444;
-}
-
-[data-theme="light"] .follow-error {
-  color: #b91c1c;
+  color: var(--status-danger);
 }
 
 /* Follower gate */
@@ -5609,11 +5608,7 @@ body {
 .comment-error {
   margin: 8px 0 0;
   font-size: 0.8125rem;
-  color: #ef4444;
-}
-
-[data-theme="light"] .comment-error {
-  color: #b91c1c;
+  color: var(--status-danger);
 }
 
 /* In-app scroll regions keep keyboard/wheel scrolling but hide native bars. */
