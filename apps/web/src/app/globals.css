@@ -5612,3 +5612,17 @@ body {
 [data-theme="light"] .comment-error {
   color: #b91c1c;
 }
+
+/* In-app scroll regions keep keyboard/wheel scrolling but hide native bars. */
+.feed-topics,
+.workspace-sidebar,
+.studio-drawer-body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.feed-topics::-webkit-scrollbar,
+.workspace-sidebar::-webkit-scrollbar,
+.studio-drawer-body::-webkit-scrollbar {
+  display: none;
+}
