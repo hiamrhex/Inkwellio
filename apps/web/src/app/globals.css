@@ -4402,7 +4402,8 @@ body {
 }
 
 .studio-title-input:focus {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
   border-bottom-color: var(--border-hairline);
 }
 
@@ -4420,7 +4421,8 @@ body {
 }
 
 .studio-story-textarea:focus {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .studio-preview-pane {
