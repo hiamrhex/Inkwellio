@@ -28,6 +28,7 @@
   --text-primary: #f5f5f5;
   --text-muted:   #b4b9c2;
   --text-faint:   #969ca8;
+  --text-tertiary: var(--text-faint);
 
   --btn-primary-bg:   #ffffff;
   --btn-primary-text: #000000;
@@ -36,7 +37,9 @@
   /* 60/35/5 palette: deep black, elevated cards & white ink, 5% emerald pinch */
   --status-live:      #10b981;
   --status-amber:     #ffd60a;
+  --status-danger:    #ef4444;
   --focus-ring:       #10b981;
+  --accent-focus:     var(--focus-ring);
   --accent:           #10b981;
   --accent-text:      #000000;
   --accent-pinch:     rgba(16, 185, 129, 0.075);
@@ -104,6 +107,7 @@
   --text-primary: #0f172a;
   --text-muted:   #3f4451;
   --text-faint:   #505663;
+  --text-tertiary: var(--text-faint);
 
   --btn-primary-bg:   #0f172a;
   --btn-primary-text: #ffffff;
@@ -111,7 +115,9 @@
 
   --status-live:      #0f766e;
   --status-amber:     #b45309;
+  --status-danger:    #b91c1c;
   --focus-ring:       #0f766e;
+  --accent-focus:     var(--focus-ring);
   --accent:           #0f766e;
   --accent-text:      #ffffff;
   --accent-pinch:     rgba(5, 150, 105, 0.065);
@@ -140,12 +146,15 @@
     --text-primary: #0f172a;
     --text-muted:   #3f4451;
     --text-faint:   #505663;
+    --text-tertiary: var(--text-faint);
     --btn-primary-bg:   #0f172a;
     --btn-primary-text: #ffffff;
     --logo-body:        #0b0c10;
     --status-live:      #0f766e;
     --status-amber:     #b45309;
+    --status-danger:    #b91c1c;
     --focus-ring:       #0f766e;
+    --accent-focus:     var(--focus-ring);
     --accent:           #0f766e;
     --accent-text:      #ffffff;
     --accent-pinch:     rgba(5, 150, 105, 0.065);
@@ -4157,6 +4166,7 @@ body {
 }
 
 .ghost-post-title-link {
+  padding-block: 10px;
   color: inherit;
   text-decoration: none;
 }
@@ -4396,7 +4406,8 @@ body {
 }
 
 .studio-title-input:focus {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
   border-bottom-color: var(--border-hairline);
 }
 
@@ -4414,7 +4425,8 @@ body {
 }
 
 .studio-story-textarea:focus {
-  outline: none;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .studio-preview-pane {
@@ -4845,6 +4857,7 @@ body {
 }
 
 .feed-card-link {
+  padding-block: 2px;
   color: var(--text-primary);
   text-decoration: none;
 }
@@ -5195,11 +5208,7 @@ body {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.8125rem;
-  color: #ef4444;
-}
-
-[data-theme="light"] .follow-error {
-  color: #b91c1c;
+  color: var(--status-danger);
 }
 
 /* Follower gate */
@@ -5519,6 +5528,7 @@ body {
 }
 
 .comments-signin a {
+  padding-block: 16px;
   color: var(--text-primary);
   text-underline-offset: 3px;
 }
@@ -5598,9 +5608,98 @@ body {
 .comment-error {
   margin: 8px 0 0;
   font-size: 0.8125rem;
-  color: #ef4444;
+  color: var(--status-danger);
 }
 
-[data-theme="light"] .comment-error {
-  color: #b91c1c;
+/* In-app scroll regions keep keyboard/wheel scrolling but hide native bars. */
+.feed-topics,
+.workspace-sidebar,
+.studio-drawer-body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.feed-topics::-webkit-scrollbar,
+.workspace-sidebar::-webkit-scrollbar,
+.studio-drawer-body::-webkit-scrollbar {
+  display: none;
+}
+
+/* Native settings controls keep their 13px visual box inside a 44px hit target. */
+.settings-choice-input {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  margin: -15.5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.settings-choice-input--row {
+  margin-top: -12.5px;
+}
+
+.settings-choice-input[type="checkbox"] {
+  border-radius: 4px;
+}
+
+.settings-choice-input[type="radio"] {
+  border-radius: 9999px;
+}
+
+.settings-choice-input::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 1px solid var(--text-muted);
+  border-radius: 3px;
+  background-color: transparent;
+}
+
+.settings-choice-input[type="radio"]::before {
+  border-radius: 9999px;
+}
+
+.settings-choice-input:checked::before {
+  border-color: var(--status-live);
+  background-color: var(--status-live);
+}
+
+.settings-choice-input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 7px;
+  border: solid var(--accent-text);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translate(-50%, -60%) rotate(45deg);
+}
+
+.settings-choice-input[type="radio"]:checked::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background-color: var(--accent-text);
+  transform: translate(-50%, -50%);
+}
+
+.settings-choice-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -12.5px;
 }
