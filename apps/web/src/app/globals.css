@@ -28,6 +28,7 @@
   --text-primary: #f5f5f5;
   --text-muted:   #b4b9c2;
   --text-faint:   #969ca8;
+  --text-tertiary: var(--text-faint);
 
   --btn-primary-bg:   #ffffff;
   --btn-primary-text: #000000;
@@ -37,6 +38,7 @@
   --status-live:      #10b981;
   --status-amber:     #ffd60a;
   --focus-ring:       #10b981;
+  --accent-focus:     var(--focus-ring);
   --accent:           #10b981;
   --accent-text:      #000000;
   --accent-pinch:     rgba(16, 185, 129, 0.075);
@@ -104,6 +106,7 @@
   --text-primary: #0f172a;
   --text-muted:   #3f4451;
   --text-faint:   #505663;
+  --text-tertiary: var(--text-faint);
 
   --btn-primary-bg:   #0f172a;
   --btn-primary-text: #ffffff;
@@ -112,6 +115,7 @@
   --status-live:      #0f766e;
   --status-amber:     #b45309;
   --focus-ring:       #0f766e;
+  --accent-focus:     var(--focus-ring);
   --accent:           #0f766e;
   --accent-text:      #ffffff;
   --accent-pinch:     rgba(5, 150, 105, 0.065);
@@ -140,12 +144,14 @@
     --text-primary: #0f172a;
     --text-muted:   #3f4451;
     --text-faint:   #505663;
+    --text-tertiary: var(--text-faint);
     --btn-primary-bg:   #0f172a;
     --btn-primary-text: #ffffff;
     --logo-body:        #0b0c10;
     --status-live:      #0f766e;
     --status-amber:     #b45309;
     --focus-ring:       #0f766e;
+    --accent-focus:     var(--focus-ring);
     --accent:           #0f766e;
     --accent-text:      #ffffff;
     --accent-pinch:     rgba(5, 150, 105, 0.065);
