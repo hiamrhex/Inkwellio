@@ -407,6 +407,7 @@ export function SettingsPrivacyClient({
                     >
                       <input
                         type="checkbox"
+                        className="settings-choice-input"
                         checked={checked}
                         onChange={() => {
                           setPreferencesSaved(false);
@@ -444,6 +445,7 @@ export function SettingsPrivacyClient({
                   <input
                     type="radio"
                     name="default-tab"
+                    className="settings-choice-input"
                     value={tab.key}
                     checked={defaultTab === tab.key}
                     onChange={() => {
@@ -511,13 +513,14 @@ export function SettingsPrivacyClient({
                 <input
                   type="radio"
                   name="publication-audience"
+                  className="settings-choice-input settings-choice-input--row"
                   value="public"
                   checked={audience === "public"}
                   onChange={() => {
                     setAudienceSaved(false);
                     setAudience("public");
                   }}
-                  style={{ accentColor: "var(--status-live)", marginTop: 3 }}
+                  style={{ accentColor: "var(--status-live)" }}
                 />
                 <span>
                   <span className="font-medium">Public</span>
@@ -530,13 +533,14 @@ export function SettingsPrivacyClient({
                 <input
                   type="radio"
                   name="publication-audience"
+                  className="settings-choice-input settings-choice-input--row"
                   value="followers_only"
                   checked={audience === "followers_only"}
                   onChange={() => {
                     setAudienceSaved(false);
                     setAudience("followers_only");
                   }}
-                  style={{ accentColor: "var(--status-live)", marginTop: 3 }}
+                  style={{ accentColor: "var(--status-live)" }}
                 />
                 <span>
                   <span className="font-medium">Followers only</span>
