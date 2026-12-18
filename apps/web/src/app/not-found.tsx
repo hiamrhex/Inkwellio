@@ -21,7 +21,7 @@ export default function NotFound() {
       }}
     >
       <h1
-        className="text-2xl font-medium tracking-tight"
+        className="text-2xl font-normal tracking-tight"
         style={{ fontFamily: "var(--font-display)" }}
       >
         Not found

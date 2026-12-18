@@ -85,7 +85,7 @@ async function PublicationFeedView({
   const content = (
     <main
       id="main-content"
-      className="mx-auto max-w-2xl"
+      className="reader-main mx-auto max-w-2xl"
       style={isSignedIn ? WORKSPACE_PAGE_STYLE : PAGE_STYLE}
     >
       <PublicationBreadcrumb handle={publication.slug} />
@@ -157,7 +157,7 @@ export default function PublicationPage({
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+        <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
           <p className="text-[var(--text-muted)]">Loading publication...</p>
         </main>
       }

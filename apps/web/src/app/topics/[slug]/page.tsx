@@ -91,7 +91,7 @@ async function TopicFeedView({
     );
   } catch {
     return (
-      <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+      <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
         <Breadcrumb />
         <p className="text-[var(--text-muted)]">Topic feed is temporarily unavailable.</p>
       </main>
@@ -104,13 +104,16 @@ async function TopicFeedView({
 
   const { topic, posts, nextCursor } = page;
   return (
-    <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+    <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
       <Breadcrumb topicName={topic.name} />
       <header
         className="mb-8 pb-4"
         style={{ borderBottom: "1px solid var(--border-hairline)" }}
       >
-        <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
+        <h1
+          className="text-3xl font-normal tracking-tight text-[var(--text-primary)]"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
           {topic.name}
         </h1>
       </header>
@@ -166,7 +169,7 @@ export default function TopicDetailPage({
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+        <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
           <p className="text-[var(--text-muted)]">Loading topic...</p>
         </main>
       }
@@ -174,7 +177,7 @@ export default function TopicDetailPage({
       <ReaderChrome activePath="/topics">
         <Suspense
           fallback={
-            <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+            <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
               <p className="text-[var(--text-muted)]">Loading topic...</p>
             </main>
           }

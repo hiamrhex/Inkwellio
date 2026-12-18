@@ -283,7 +283,7 @@ export function SettingsPrivacyClient({
           >
             <h1
               id="account-erased-heading"
-              className="text-2xl font-semibold sm:text-3xl"
+              className="text-2xl font-normal sm:text-3xl"
               style={{ fontFamily: "var(--font-display)" }}
             >
               Account deleted
@@ -321,7 +321,7 @@ export function SettingsPrivacyClient({
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <header className="flex flex-col gap-1.5 border-b pb-5" style={{ borderColor: "var(--border-hairline)" }}>
           <h1
-            className="text-2xl font-semibold tracking-tight sm:text-3xl"
+            className="text-2xl font-normal tracking-tight sm:text-3xl"
             style={{ fontFamily: "var(--font-display)" }}
           >
             Account &amp; Privacy Settings

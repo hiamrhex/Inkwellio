@@ -78,7 +78,7 @@ async function PostArticleView({
     : await loadPostComments(post.id, actorId);
 
   const content = (
-    <main id="main-content" style={PAGE_STYLE}>
+    <main id="main-content" className="reader-main" style={PAGE_STYLE}>
       <EditorialFontReady />
       <nav aria-label="Breadcrumb" className="publication-breadcrumb">
         <Link
@@ -191,7 +191,7 @@ export default function PostPage({
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+        <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
           <p className="text-[var(--text-muted)]">Loading post...</p>
         </main>
       }
