@@ -68,7 +68,7 @@ export function SafeMarkdownPreview({ content }: SafeMarkdownPreviewProps) {
   if (content.trim() === "") {
     return (
       <p
-        className="text-sm italic"
+        className="text-sm"
         style={{ color: "var(--text-faint)" }}
       >
         Nothing written yet. Switch back to Write to start drafting.

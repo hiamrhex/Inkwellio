@@ -100,13 +100,18 @@ async function SearchResultsView({
   }
 
   return (
-    <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+    <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
       <Breadcrumb />
       <header
         className="mb-8 pb-6"
         style={{ borderBottom: "1px solid var(--border-hairline)" }}
       >
-        <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">Search</h1>
+        <h1
+          className="text-3xl font-normal tracking-tight text-[var(--text-primary)]"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
+          Search
+        </h1>
         <form method="GET" action="/search" className="mt-4 flex gap-2">
           <input
             type="search"
@@ -201,7 +206,7 @@ export default function SearchPage({
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+        <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
           <p className="text-[var(--text-muted)]">Loading search...</p>
         </main>
       }
@@ -209,7 +214,7 @@ export default function SearchPage({
       <ReaderChrome activePath="/search">
         <Suspense
           fallback={
-            <main id="main-content" className="mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
+            <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
               <p className="text-[var(--text-muted)]">Loading search...</p>
             </main>
           }

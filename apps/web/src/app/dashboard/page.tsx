@@ -47,7 +47,7 @@ async function DashboardLoader({
         }}
       >
         <h1
-          className="text-2xl font-semibold"
+          className="text-2xl font-normal"
           style={{ fontFamily: "var(--font-display)" }}
         >
           Dashboard temporarily unavailable

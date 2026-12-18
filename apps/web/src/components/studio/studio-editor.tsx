@@ -698,7 +698,7 @@ export function StudioEditor({
               borderRadius: "var(--radius-card)",
             }}
           >
-            <h1 className="text-xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
+            <h1 className="text-xl font-normal" style={{ fontFamily: "var(--font-display)" }}>
               This post is in trash
             </h1>
             <p className="mt-2 text-sm" style={{ color: "var(--text-muted)" }}>

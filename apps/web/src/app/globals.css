@@ -243,6 +243,27 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+/*
+ * In-app shells only. Every in-app face is loaded at the weight and style it
+ * asks for, so synthesis would only hide a missing face. Landing and auth keep
+ * the browser default. Form controls inherit the surrounding page face unless
+ * a component class (studio title, story body, comment box, slug field)
+ * deliberately asks for another loaded face.
+ */
+@layer base {
+  .workspace-shell,
+  .studio-shell,
+  .reader-main {
+    font-synthesis: none;
+  }
+
+  .workspace-shell :where(button, input, select, textarea),
+  .studio-shell :where(button, input, select, textarea),
+  .reader-main :where(button, input, select, textarea) {
+    font-family: inherit;
+  }
+}
+
 /* Theme & Motion toggle labels */
 [data-theme="dark"] .theme-icon-moon,
 :root:not([data-theme="light"]) .theme-icon-moon {
@@ -2045,6 +2066,17 @@ body {
   margin: 0 0 1.15em;
 }
 
+/*
+ * Newsreader ships 400/500/600, never 700. Level strong/b at the loaded 600
+ * face so bold prose does not depend on synthetic emboldening.
+ */
+.editorial-reading strong,
+.editorial-reading b,
+.markdown-content strong,
+.markdown-content b {
+  font-weight: 600;
+}
+
 .editorial-reading ul,
 .editorial-reading ol {
   margin: 0 0 1.25em;
@@ -3234,7 +3266,7 @@ body {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(1.875rem, 3vw, 2.375rem);
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -0.025em;
   line-height: 1.15;
   color: var(--text-primary);
@@ -3320,7 +3352,7 @@ body {
 .topic-card-name {
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -0.025em;
   line-height: 1.15;
 }
@@ -3405,7 +3437,7 @@ body {
 .workspace-pub-name {
   font-family: var(--font-display);
   font-size: 1.0625rem;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -0.025em;
   line-height: 1.15;
 }
@@ -3714,7 +3746,7 @@ body {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 3vw, 2.25rem);
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -0.025em;
   line-height: 1.15;
   color: var(--text-primary);
@@ -3856,7 +3888,7 @@ body {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.5rem;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -0.025em;
   line-height: 1.15;
   color: var(--text-primary);
@@ -3891,7 +3923,7 @@ body {
   margin: 8px 0 0;
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: -0.025em;
   line-height: 1.15;
   color: var(--text-primary);
@@ -4160,7 +4192,7 @@ body {
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.25;
   color: var(--text-primary);
 }
@@ -4800,7 +4832,7 @@ body {
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
 }
 

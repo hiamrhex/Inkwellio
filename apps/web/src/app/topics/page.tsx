@@ -38,7 +38,7 @@ async function TopicsDirectoryView() {
 
   if (unavailable) {
     return (
-      <main id="main-content" className="mx-auto px-6 py-12" style={PAGE_STYLE}>
+      <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
         <header className="topics-header">
           <h1 className="topics-title">Topics</h1>
           <p className="topics-subtitle">Curated football writing channels</p>
@@ -53,7 +53,7 @@ async function TopicsDirectoryView() {
   const scores = await scoresPromise;
 
   return (
-    <main id="main-content" className="mx-auto px-6 py-12" style={PAGE_STYLE}>
+    <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
       <header className="topics-header">
         <h1 className="topics-title">Topics</h1>
         <p className="topics-subtitle">Curated football writing channels</p>
@@ -89,7 +89,7 @@ export default function TopicsPage() {
   return (
     <Suspense
       fallback={
-        <main id="main-content" className="mx-auto px-6 py-12" style={PAGE_STYLE}>
+        <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
           <p className="topics-empty">Loading topics...</p>
         </main>
       }
@@ -97,7 +97,7 @@ export default function TopicsPage() {
       <ReaderChrome activePath="/topics">
         <Suspense
           fallback={
-            <main id="main-content" className="mx-auto px-6 py-12" style={PAGE_STYLE}>
+            <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
               <p className="topics-empty">Loading topics...</p>
             </main>
           }

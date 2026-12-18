@@ -32,7 +32,7 @@ async function SettingsPrivacyLoader() {
         }}
       >
         <h1
-          className="text-2xl font-semibold"
+          className="text-2xl font-normal"
           style={{ fontFamily: "var(--font-display)" }}
         >
           Settings temporarily unavailable
