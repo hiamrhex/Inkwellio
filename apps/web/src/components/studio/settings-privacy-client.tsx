@@ -289,7 +289,7 @@ export function SettingsPrivacyClient({
               Account deleted
             </h1>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: "var(--text-muted)" }}>
-              Your writer account, active sessions, publication, drafts, and published articles have been removed from the live database.
+              Your writer account, active sessions, publication, drafts, and published posts have been removed from the live database.
             </p>
             <div className="mt-6">
               <Link

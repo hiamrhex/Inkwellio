@@ -568,7 +568,7 @@ export function DashboardClient({
 
                 <div className="ghost-dash-search-wrap">
                   <label htmlFor="post-search" className="sr-only">
-                    Search stories by title
+                    Search posts by title
                   </label>
                   <input
                     id="post-search"

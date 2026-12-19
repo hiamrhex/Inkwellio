@@ -142,7 +142,7 @@ async function PostArticleView({
             <div className="post-gate-card">
               <span className="post-gate-badge">Followers only</span>
               <p className="post-gate-title">
-                This piece is for followers of {publication.name}.
+                This post is for followers of {publication.name}.
               </p>
               <FollowButton
                 publicationSlug={publication.slug}
@@ -154,7 +154,7 @@ async function PostArticleView({
                 refreshOnFollow
               />
               <p className="post-gate-hint">
-                Follow, then the full piece appears here.
+                Follow, then the full post appears here.
               </p>
             </div>
           </div>
