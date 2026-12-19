@@ -145,7 +145,7 @@ async function SearchResultsView({
         <p className="text-sm text-[var(--text-muted)]">{errorMessage}</p>
       ) : results === undefined ? (
         <p className="text-sm text-[var(--text-muted)]">
-          Search across published articles by title or body.
+          Search across published posts by title or body.
         </p>
       ) : results.items.length === 0 ? (
         <p className="text-[var(--text-muted)]">

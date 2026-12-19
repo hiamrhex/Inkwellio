@@ -74,7 +74,7 @@ async function TopicsDirectoryView() {
               >
                 <span className="topic-card-name">{topic.name}</span>
                 <span className="topic-card-count">
-                  {topic.publishedCount} {topic.publishedCount === 1 ? "story" : "stories"}
+                  {topic.publishedCount} {topic.publishedCount === 1 ? "post" : "posts"}
                 </span>
               </Link>
             </li>

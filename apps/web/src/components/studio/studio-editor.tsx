@@ -871,7 +871,7 @@ export function StudioEditor({
                 <span>
                   <span className="studio-visibility-name">Followers only</span>
                   <span className="studio-visibility-desc">
-                    Only you and people who follow your publication can read the full story
+                    Only you and people who follow your publication can read the full post
                   </span>
                 </span>
               </label>
