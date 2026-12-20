@@ -50,6 +50,11 @@
   --rim-specular:       rgba(255,255,255,0.14);
   --rim-edge:           rgba(255,255,255,0.26);
 
+  /* In-app overlay scrims — identical in both themes */
+  --scrim-workspace: rgba(0, 0, 0, 0.6);
+  --scrim-studio:    rgba(0, 0, 0, 0.45);
+  --scrim-feed:      rgba(0, 0, 0, 0.5);
+
   --radius-card: 16px;
 
   --shadow-card: 0 2px 4px rgba(0,0,0,0.72), 0 22px 48px -8px rgba(0,0,0,0.78);
@@ -128,6 +133,11 @@
   --rim-specular:       rgba(255, 255, 255, 0.96);
   --rim-edge:           rgba(9, 11, 16, 0.22);
 
+  /* In-app overlay scrims — identical in both themes */
+  --scrim-workspace: rgba(0, 0, 0, 0.6);
+  --scrim-studio:    rgba(0, 0, 0, 0.45);
+  --scrim-feed:      rgba(0, 0, 0, 0.5);
+
   /* Unmistakable two-layer elevation shadows so pure #ffffff cards visibly float */
   --shadow-card:
     0 2px 4px rgba(9, 11, 16, 0.08),
@@ -163,6 +173,10 @@
     --wireframe-hairline: rgba(9, 11, 16, 0.07);
     --rim-specular:       rgba(255, 255, 255, 0.96);
     --rim-edge:           rgba(9, 11, 16, 0.22);
+    /* In-app overlay scrims — identical in both themes */
+    --scrim-workspace: rgba(0, 0, 0, 0.6);
+    --scrim-studio:    rgba(0, 0, 0, 0.45);
+    --scrim-feed:      rgba(0, 0, 0, 0.5);
     --shadow-card:
       0 2px 4px rgba(9, 11, 16, 0.08),
       0 18px 40px -10px rgba(9, 11, 16, 0.14);
@@ -3714,7 +3728,7 @@ body {
     inset: 60px 0 0;
     display: block;
     border: 0;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--scrim-workspace);
     cursor: pointer;
   }
 
@@ -4481,7 +4495,7 @@ body {
   inset: 0;
   z-index: 60;
   border: 0;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--scrim-studio);
   cursor: pointer;
 }
 
@@ -5032,7 +5046,7 @@ body {
   inset: 0;
   z-index: 150;
   border: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--scrim-feed);
   cursor: pointer;
 }
 
