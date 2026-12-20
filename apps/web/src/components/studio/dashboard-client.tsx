@@ -601,7 +601,7 @@ export function DashboardClient({
                       data-active={selected ? "true" : undefined}
                     >
                       <span>{tab.label}</span>{" "}
-                      <span className="font-mono text-xs opacity-75">
+                      <span className="font-mono text-xs">
                         ({count})
                       </span>
                     </button>
