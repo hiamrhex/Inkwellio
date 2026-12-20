@@ -218,39 +218,52 @@ describe("Product name & honesty contract", () => {
 });
 
 /* ════════════════════════════════════════════════════════════════
-   2. Contrast ratios (computed from token values)
+   2. Contrast ratios (computed from live globals.css token values)
    ════════════════════════════════════════════════════════════════ */
+function liveTokens(blockPattern: RegExp): Record<string, string> {
+  const block = blockPattern.exec(cssSrc);
+  if (!block) throw new Error(`token block not found: ${blockPattern}`);
+  const values: Record<string, string> = {};
+  for (const match of block[1].matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/gi)) {
+    values[match[1]] = match[2].trim();
+  }
+  return values;
+}
+
+const liveDark = liveTokens(/(?:^|\n):root\s*\{([^}]*)\}/);
+const liveLight = liveTokens(/\[data-theme="light"\]\s*\{([^}]*)\}/);
+
 describe("Contrast ratios — computed from tokens", () => {
   it("dark: textPrimary on bgCanvas >= 7:1 (AAA body text)", () => {
-    expect(contrastRatio(tokens.dark.textPrimary, tokens.dark.bgCanvas)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(liveDark["text-primary"], liveDark["bg-canvas"])).toBeGreaterThanOrEqual(7);
   });
 
   it("dark: textMuted on bgCanvas >= 4.5:1 (AA)", () => {
-    expect(contrastRatio(tokens.dark.textMuted, tokens.dark.bgCanvas)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(liveDark["text-muted"], liveDark["bg-canvas"])).toBeGreaterThanOrEqual(4.5);
   });
 
   it("dark: textFaint on bgCanvas >= 4.5:1 (AA)", () => {
-    expect(contrastRatio(tokens.dark.textFaint, tokens.dark.bgCanvas)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(liveDark["text-faint"], liveDark["bg-canvas"])).toBeGreaterThanOrEqual(4.5);
   });
 
   it("dark: accent on bgCanvas >= 4.5:1 (AA)", () => {
-    expect(contrastRatio(tokens.dark.accent, tokens.dark.bgCanvas)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(liveDark["accent"], liveDark["bg-canvas"])).toBeGreaterThanOrEqual(4.5);
   });
 
   it("light: textPrimary on bgCanvas >= 7:1 (AAA body text)", () => {
-    expect(contrastRatio(tokens.light.textPrimary, tokens.light.bgCanvas)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(liveLight["text-primary"], liveLight["bg-canvas"])).toBeGreaterThanOrEqual(7);
   });
 
   it("light: textMuted on bgCanvas >= 4.5:1 (AA)", () => {
-    expect(contrastRatio(tokens.light.textMuted, tokens.light.bgCanvas)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(liveLight["text-muted"], liveLight["bg-canvas"])).toBeGreaterThanOrEqual(4.5);
   });
 
   it("light: textFaint on bgCanvas >= 4.5:1 (AA)", () => {
-    expect(contrastRatio(tokens.light.textFaint, tokens.light.bgCanvas)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(liveLight["text-faint"], liveLight["bg-canvas"])).toBeGreaterThanOrEqual(4.5);
   });
 
   it("light: accent on bgCanvas >= 4.5:1 (AA)", () => {
-    expect(contrastRatio(tokens.light.accent, tokens.light.bgCanvas)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(liveLight["accent"], liveLight["bg-canvas"])).toBeGreaterThanOrEqual(4.5);
   });
 });
 
