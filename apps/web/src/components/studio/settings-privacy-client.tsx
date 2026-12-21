@@ -397,7 +397,7 @@ export function SettingsPrivacyClient({
                   return (
                     <label
                       key={topic.slug}
-                      className="inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3 text-sm"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3 text-sm"
                       style={{
                         borderColor: checked
                           ? "var(--status-live)"
@@ -433,7 +433,7 @@ export function SettingsPrivacyClient({
               {FEED_TABS.map((tab) => (
                 <label
                   key={tab.key}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3 text-sm"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3 text-sm"
                   style={{
                     borderColor:
                       defaultTab === tab.key
@@ -509,7 +509,7 @@ export function SettingsPrivacyClient({
 
             <fieldset className="flex flex-col gap-3 border-0 p-0">
               <legend className="sr-only">Default publication audience</legend>
-              <label className="flex items-start gap-3 text-sm">
+              <label className="flex min-h-[44px] items-start gap-3 text-sm">
                 <input
                   type="radio"
                   name="publication-audience"
@@ -529,7 +529,7 @@ export function SettingsPrivacyClient({
                   </span>
                 </span>
               </label>
-              <label className="flex items-start gap-3 text-sm">
+              <label className="flex min-h-[44px] items-start gap-3 text-sm">
                 <input
                   type="radio"
                   name="publication-audience"
