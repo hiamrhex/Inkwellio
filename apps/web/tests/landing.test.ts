@@ -4,7 +4,7 @@
  * Enforces:
  *  1. Product name: "Inkwellio" everywhere, never "Inkwell" alone; "elite" banned.
  *  2. Zero third-party tracker domains; live auth links without premature forms.
- *  3. Contrast ratios computed programmatically from @inkwellio/ui tokens.
+ *  3. Contrast ratios computed programmatically from live globals.css tokens.
  *  4. Touch targets >= 44px & accessibility landmarks / skip links.
  *  5. Squircle clipPath & strict CSP compliance (zero inline <script> / dangerouslySetInnerHTML).
  *  6. External runtime budget (<= 3 KB gzip), single shared passive pointermove + WeakMap rect cache.
