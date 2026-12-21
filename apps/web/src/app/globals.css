@@ -4696,6 +4696,7 @@ body {
 
 .feed-tab {
   appearance: none;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 0 12px;
   border: 0;
@@ -5748,4 +5749,71 @@ body {
 .settings-choice-input:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -12.5px;
+}
+
+/* Disabled controls change glyph colour and border, not only opacity. */
+.settings-choice-input:disabled {
+  cursor: not-allowed;
+}
+
+.settings-choice-input:disabled::before {
+  border-color: var(--text-faint);
+  border-style: dashed;
+  background-color: transparent;
+}
+
+.settings-choice-input:disabled:checked::before {
+  border-color: var(--text-faint);
+  background-color: var(--text-faint);
+}
+
+.settings-choice-input[type="checkbox"]:disabled:checked::after {
+  border-color: var(--bg-surface1);
+}
+
+.settings-choice-input[type="radio"]:disabled:checked::after {
+  background-color: var(--bg-surface1);
+}
+
+@media (forced-colors: active) {
+  .settings-choice-input::before {
+    border-color: ButtonText;
+    background-color: Canvas;
+  }
+
+  .settings-choice-input:checked::before {
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  .settings-choice-input[type="checkbox"]:checked::after {
+    border-color: HighlightText;
+  }
+
+  .settings-choice-input[type="radio"]:checked::after {
+    background-color: HighlightText;
+  }
+
+  .settings-choice-input:focus-visible {
+    outline: 2px solid Highlight;
+  }
+
+  .settings-choice-input:disabled::before {
+    border-color: GrayText;
+    border-style: dashed;
+    background-color: Canvas;
+  }
+
+  .settings-choice-input:disabled:checked::before {
+    border-color: GrayText;
+    background-color: GrayText;
+  }
+
+  .settings-choice-input[type="checkbox"]:disabled:checked::after {
+    border-color: Canvas;
+  }
+
+  .settings-choice-input[type="radio"]:disabled:checked::after {
+    background-color: Canvas;
+  }
 }
