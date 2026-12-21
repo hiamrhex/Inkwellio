@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RateLimitError } from "../src/kernel/errors";
 import { enforceWriteLimit } from "../src/app/api/_lib/write-limit";
 import * as dbModule from "../src/kernel/db";
@@ -24,7 +24,15 @@ vi.mock("../src/modules/posts", () => ({
   saveDraft: vi.fn(async () => ({ version: 1, updatedAt: "2026-11-27T00:00:00.000Z" })),
 }));
 
+const FROZEN_WINDOW_TIME = new Date("2026-12-20T12:00:58.000Z");
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FROZEN_WINDOW_TIME);
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.unstubAllEnvs();
