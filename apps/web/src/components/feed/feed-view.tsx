@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import Link from "next/link";
 import {
   FEED_TABS,
@@ -12,6 +12,17 @@ import {
 
 const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
+
+function keepTopicPillVisible(event: FocusEvent<HTMLDivElement>) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.classList.contains("feed-topic-pill")) {
+    return;
+  }
+  // Chromium leaves a partially visible pill clipped at the horizontal
+  // scrollport edge when focus moves by keyboard. Reveal the whole pill so
+  // its 2px outline and 2px offset stay inside .feed-topics.
+  target.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
 
 interface FeedViewProps {
   readonly initialPosts: readonly FeedPostDto[];
@@ -278,7 +289,7 @@ export function FeedView({
         ))}
       </div>
 
-      <div className="feed-topics" aria-label="Filter by topic">
+      <div className="feed-topics" aria-label="Filter by topic" onFocus={keepTopicPillVisible}>
         <button
           type="button"
           className="feed-topic-pill"
