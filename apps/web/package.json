@@ -14,7 +14,7 @@
     "smoke:live": "node scripts/smoke-live-endpoints.mjs"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "1.7.15",
+    "@better-auth/drizzle-adapter": "1.7.16",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
     "next": "catalog:",
