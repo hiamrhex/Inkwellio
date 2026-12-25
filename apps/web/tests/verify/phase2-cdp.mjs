@@ -519,6 +519,46 @@ async function main() {
       dashCreateLayout,
     );
 
+    if (process.env.INKWELLIO_VERIFY_WORKSPACE === "1") {
+      const title = `Touchline analysis ${RUN_TAG}`;
+      const body = "The midfield dropped deeper after half time.";
+      await writerCtx.clickButtonByText("New post");
+      const studioUrl = await writerCtx.waitForUrlIncludes("/studio/");
+      if (!studioUrl) throw new Error("New post did not open the editor");
+      await writerCtx.waitForText("Save draft");
+      await writerCtx.setInputValue("#post-title", title);
+      await writerCtx.setInputValue("#post-body", body);
+      await writerCtx.clickButtonByText("Save draft");
+      if (!(await writerCtx.waitForText("Saved"))) throw new Error("Draft did not save");
+      await writerCtx.evalFn('document.querySelector("a.studio-back-link")?.click()');
+      await writerCtx.waitForUrlIncludes("/dashboard");
+      await writerCtx.waitForText(title);
+      await writerCtx.evalFn('document.querySelector("a.ghost-post-title-link")?.click()');
+      await writerCtx.waitForUrlIncludes("/studio/");
+      await writerCtx.waitForText("Save draft");
+      assertCond(
+        await writerCtx.evalFn(`document.querySelector("#post-body")?.value === ${JSON.stringify(body)}`),
+        "A draft opened from Dashboard retains its saved text",
+      );
+      await writerCtx.clickButtonByText("Publish post");
+      await writerCtx.waitForText("Post published");
+      const liveHref = await writerCtx.evalFn('document.querySelector(".studio-topbar a[href^=\'/p/\']")?.href');
+      assertCond(Boolean(liveHref), "Publishing exposes the public post link");
+      if (!liveHref) throw new Error("No public post link");
+      await writerCtx.goto(liveHref);
+      assertCond(await writerCtx.waitForText(body), "Public link displays the post");
+      await writerCtx.goto(`${baseUrl}/feed`);
+      await writerCtx.waitForText("Search posts");
+      await writerCtx.evalFn('document.querySelector("a.feed-search-link")?.click()');
+      assertCond(Boolean(await writerCtx.waitForUrlIncludes("/search")), "Feed opens Search");
+      await writerCtx.goto(`${baseUrl}/search?q=${encodeURIComponent(title)}`);
+      assertCond(await writerCtx.waitForText(title), "Search finds the published post");
+      await writerCtx.evalFn(`Array.from(document.links).find((link) => link.textContent.trim() === ${JSON.stringify(title)})?.click()`);
+      assertCond(await writerCtx.waitForText(body), "Search result opens the article");
+      if (failures.length) process.exitCode = 1;
+      return;
+    }
+
     console.log("\n=== 3. STUDIO EDITOR + XSS ESCAPE + 409/429/503 RECOVERY ===");
     await writerCtx.clickButtonByText("New draft");
     const landedStudio = await writerCtx.waitForUrlIncludes("/studio/");

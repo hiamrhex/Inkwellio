@@ -4102,8 +4102,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border-hairline);
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--border-hairline);
+  border-radius: 1.25rem;
+  background: var(--bg-surface1);
 }
 
 .ghost-dash-title-row {
@@ -4452,6 +4454,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--border-hairline);
+  border-radius: 1.25rem;
+  background: var(--bg-surface1);
 }
 
 .studio-title-input {
@@ -4648,18 +4654,28 @@ body {
    --------------------------------------------------------------- */
 .feed-main {
   width: 100%;
-  max-width: 46rem;
+  max-width: 54rem;
   margin-inline: auto;
   padding: 8px 4px 72px;
 }
 
 .feed-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border-hairline);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border: 1px solid var(--border-hairline);
+  border-radius: 1.25rem;
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--status-live) 10%, transparent), transparent 68%), var(--bg-surface1);
+}
+
+.feed-intro {
+  max-width: 37ch;
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+  line-height: 1.55;
 }
 
 .feed-eyebrow {
@@ -4673,7 +4689,7 @@ body {
 .feed-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.25rem, 4vw, 3rem);
+  font-size: clamp(2.75rem, 6vw, 4.5rem);
   font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -4682,8 +4698,15 @@ body {
 
 .feed-header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.feed-search-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .feed-tune-toggle {

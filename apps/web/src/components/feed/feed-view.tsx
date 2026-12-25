@@ -256,10 +256,11 @@ export function FeedView({
     <main id="main-content" className="feed-main">
       <header className="feed-header">
         <div>
-          <p className="feed-eyebrow">Reading</p>
           <h1 className="feed-title">Home</h1>
+          <p className="feed-intro">Football analysis, history and culture from independent writers.</p>
         </div>
         <div className="feed-header-actions">
+          <Link href="/search" className="feed-tune-toggle feed-search-link">Search posts</Link>
           <button
             ref={tuneToggleRef}
             type="button"
