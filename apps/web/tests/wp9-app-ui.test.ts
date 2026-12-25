@@ -226,6 +226,7 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(html).toContain("Follow @half-space to read");
     expect(html).toContain("3 comments");
     expect(html).toContain("Tune feed");
+    expect(html).toMatch(/<a\b[^>]*href="\/search"[^>]*>Search posts<\/a>/);
     expect(html).toContain("Home");
   });
 
