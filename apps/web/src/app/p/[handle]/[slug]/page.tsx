@@ -26,6 +26,16 @@ const PAGE_STYLE: CSSProperties = {
   flex: 1,
 };
 
+/**
+ * Guest readers sit under the fixed 60px site header. Let the responsive
+ * utility classes below supply `paddingTop`: 2.5rem on desktop, 5.75rem on
+ * narrow viewports where the breadcrumb would run under the header logo.
+ */
+const GUEST_PAGE_STYLE: CSSProperties = {
+  ...PAGE_STYLE,
+  paddingTop: undefined,
+};
+
 const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
 
@@ -78,7 +88,15 @@ async function PostArticleView({
     : await loadPostComments(post.id, actorId);
 
   const content = (
-    <main id="main-content" className="reader-main" style={PAGE_STYLE}>
+    <main
+      id="main-content"
+      className={
+        session === null
+          ? "reader-main pt-[2.5rem] max-[960px]:pt-[5.75rem]"
+          : "reader-main"
+      }
+      style={session === null ? GUEST_PAGE_STYLE : PAGE_STYLE}
+    >
       <EditorialFontReady />
       <nav aria-label="Breadcrumb" className="publication-breadcrumb">
         <Link
