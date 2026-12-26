@@ -222,12 +222,12 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(html).toContain("For you");
     expect(html).toContain("Following");
     expect(html).toContain("Latest");
-    expect(html).toContain("All topics");
+    expect(html).not.toContain('aria-label="Filter by topic"');
     expect(html).toContain("Follow @half-space to read");
     expect(html).toContain("3 comments");
-    expect(html).toContain("Tune feed");
-    expect(html).toMatch(/<a\b[^>]*href="\/search"[^>]*>Search posts<\/a>/);
-    expect(html).toContain("Home");
+    expect(html).toContain("Feed settings");
+    expect(html).not.toContain("Search posts");
+    expect(html).toContain('<h1 class="feed-title">Feed</h1>');
   });
 
   it("hides the Follow toggle on the reader's own publication", () => {
@@ -260,7 +260,7 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
       createElement(FeedView, { ...base, initialTab: "for_you" as const }),
     );
     expect(forYou).toContain("Your feed is quiet");
-    expect(forYou).toContain("Tune feed");
+    expect(forYou).toContain("Feed settings");
 
     const latest = renderToStaticMarkup(
       createElement(FeedView, { ...base, initialTab: "latest" as const }),
@@ -400,10 +400,9 @@ describe("WP9 reading surfaces: classes are styled and controls meet the 44px ta
     }
   });
 
-  it("keeps sidebar filters, feed pills and reading controls at the 44px tap target", () => {
+  it("keeps dashboard filters, feed pills and reading controls at the 44px tap target", () => {
     const controls = [
-      ".workspace-filter-link",
-      ".feed-topic-pill",
+      ".ghost-filter-pill",
       ".feed-follow",
       ".follow-button",
       ".comment-submit",

@@ -122,7 +122,6 @@ describe("display headings use the display token, not Tailwind's serif", () => {
   const HEADINGS = [
     { label: "dashboard onboarding", src: dashboard, anchor: "Create publication" },
     { label: "settings erased state", src: settings, anchor: "Account deleted" },
-    { label: "settings normal state", src: settings, anchor: "Account &amp; Privacy Settings" },
     { label: "studio trash notice", src: studio, anchor: "This post is in trash" },
     { label: "dashboard unavailable state", src: dashboardPage, anchor: "Dashboard temporarily unavailable" },
     { label: "settings unavailable state", src: privacyPage, anchor: "Settings temporarily unavailable" },

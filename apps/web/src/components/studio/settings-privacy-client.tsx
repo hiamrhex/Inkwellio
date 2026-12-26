@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   FEED_TABS,
   type FeedTabDto,
 } from "@/components/feed/feed-types";
+import { WorkspaceAppearance } from "@/components/workspace-shell";
 import type { StudioSession } from "./server-data";
 
 export interface SettingsPublicationSummary {
@@ -43,6 +44,92 @@ export interface SettingsPrivacyClientProps {
 interface NoticeState {
   readonly kind: "error" | "success";
   readonly message: string;
+}
+
+const SETTINGS_GROUPS = [
+  {
+    label: "Preferences",
+    items: [
+      { id: "reading-feed", label: "Reading feed", keywords: "topics personalization default tab latest following" },
+      { id: "appearance", label: "Appearance", keywords: "theme dark light system display" },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { id: "account-overview", label: "Account & publication", keywords: "email profile name handle drafts" },
+      { id: "publication-audience", label: "Publication audience", keywords: "visibility followers public posts" },
+    ],
+  },
+  {
+    label: "Privacy",
+    items: [
+      { id: "data-export", label: "Export your data", keywords: "download archive json copy" },
+      { id: "delete-account", label: "Delete account", keywords: "erase remove password confirmation" },
+    ],
+  },
+] as const;
+
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+function SettingsIndex({ hasPublication }: { readonly hasPublication: boolean }) {
+  const search = useRef<HTMLInputElement>(null);
+  const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash, () => "");
+  const activeId = hash && hash !== "#settings-index" ? hash.slice(1) : "account-overview";
+  const [query, setQuery] = useState("");
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const groups = SETTINGS_GROUPS.map((group) => ({
+    label: group.label,
+    items: group.items.filter((item) =>
+      (hasPublication || item.id !== "publication-audience") &&
+      terms.every((term) => `${item.label} ${item.keywords}`.toLowerCase().includes(term)),
+    ),
+  })).filter(({ items }) => items.length > 0);
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey ||
+          !(event.target instanceof HTMLElement) ||
+          event.target.closest("input, textarea, select, [contenteditable]") ||
+          !search.current?.getClientRects().length) return;
+      event.preventDefault();
+      search.current.focus();
+    }
+
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, []);
+
+  return (
+    <aside className="settings-index" id="settings-index" tabIndex={-1}>
+      <label className="settings-search">
+        <span className="sr-only">Search settings</span>
+        <input ref={search} type="search" value={query} placeholder="Search settings"
+          onChange={(event) => setQuery(event.currentTarget.value)} />
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+      <nav aria-label="Settings sections">
+        {groups.map(({ label, items }) => (
+          <div className="settings-group" key={label}>
+            <h2>{label}</h2>
+            <ul>
+              {items.map((item) => (
+                <li key={item.id}>
+                  <a href={`#${item.id}`} aria-current={activeId === item.id ? "location" : undefined}>
+                    {item.label}<span aria-hidden="true">›</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      {groups.length === 0 ? <p className="settings-no-results" role="status">No settings match “{query}”.</p> : null}
+    </aside>
+  );
 }
 
 export function SettingsPrivacyClient({
@@ -310,27 +397,14 @@ export function SettingsPrivacyClient({
   }
 
   return (
-    <main
-      id="main-content"
-      className="workspace-main"
-      style={{
-        backgroundColor: "var(--bg-canvas)",
-        color: "var(--text-primary)",
-      }}
-    >
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <header className="flex flex-col gap-1.5 border-b pb-5" style={{ borderColor: "var(--border-hairline)" }}>
-          <h1
-            className="text-2xl font-normal tracking-tight sm:text-3xl"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            Account &amp; Privacy Settings
-          </h1>
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-            Inspect your signed-in account, download a complete JSON archive, or permanently delete your data.
-          </p>
-        </header>
-
+    <main id="main-content" className="workspace-main settings-workspace">
+      <header className="settings-masthead">
+        <h1>Settings</h1>
+      </header>
+      <div className="settings-layout">
+        <SettingsIndex hasPublication={publication !== null} />
+        <div className="settings-detail">
+          <a className="settings-back" href="#settings-index">← All settings</a>
         {cooldownSeconds > 0 ? (
           <div
             role="status"
@@ -364,16 +438,7 @@ export function SettingsPrivacyClient({
           </div>
         ) : null}
 
-        <section
-          aria-labelledby="reading-feed-heading"
-          className="flex flex-col gap-5 border p-6"
-          style={{
-            backgroundColor: "var(--bg-surface1)",
-            borderColor: "var(--border-hairline)",
-            borderRadius: "var(--radius-card)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
+        <section id="reading-feed" tabIndex={-1} aria-labelledby="reading-feed-heading" className="settings-panel">
           <div>
             <h2 id="reading-feed-heading" className="text-base font-semibold">
               Reading feed
@@ -386,7 +451,7 @@ export function SettingsPrivacyClient({
 
           <fieldset className="border-0 p-0">
             <legend className="text-sm font-medium">Topics</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="settings-options">
               {topics.length === 0 ? (
                 <p className="text-sm" style={{ color: "var(--text-muted)" }}>
                   No topics are available yet.
@@ -397,7 +462,7 @@ export function SettingsPrivacyClient({
                   return (
                     <label
                       key={topic.slug}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3 text-sm"
+                      className="settings-option"
                       style={{
                         borderColor: checked
                           ? "var(--status-live)"
@@ -429,11 +494,11 @@ export function SettingsPrivacyClient({
 
           <fieldset className="border-0 p-0">
             <legend className="text-sm font-medium">Default tab</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="settings-options">
               {FEED_TABS.map((tab) => (
                 <label
                   key={tab.key}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border px-3 text-sm"
+                  className="settings-option"
                   style={{
                     borderColor:
                       defaultTab === tab.key
@@ -477,7 +542,7 @@ export function SettingsPrivacyClient({
             {preferencesSaved ? (
               <span
                 role="status"
-                className="font-mono text-xs"
+                className="text-xs"
                 style={{ color: "var(--status-live)" }}
               >
                 Saved
@@ -486,17 +551,18 @@ export function SettingsPrivacyClient({
           </div>
         </section>
 
+        <section id="appearance" tabIndex={-1} aria-labelledby="appearance-heading" className="settings-panel">
+          <div>
+            <h2 id="appearance-heading">Appearance</h2>
+            <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
+              Set a theme for Inkwellio on this device.
+            </p>
+          </div>
+          <WorkspaceAppearance label="Theme" />
+        </section>
+
         {publication ? (
-          <section
-            aria-labelledby="publication-audience-heading"
-            className="flex flex-col gap-5 border p-6"
-            style={{
-              backgroundColor: "var(--bg-surface1)",
-              borderColor: "var(--border-hairline)",
-              borderRadius: "var(--radius-card)",
-              boxShadow: "var(--shadow-card)",
-            }}
-          >
+          <section id="publication-audience" tabIndex={-1} aria-labelledby="publication-audience-heading" className="settings-panel">
             <div>
               <h2 id="publication-audience-heading" className="text-base font-semibold">
                 Publication audience
@@ -568,7 +634,7 @@ export function SettingsPrivacyClient({
               {audienceSaved ? (
                 <span
                   role="status"
-                  className="font-mono text-xs"
+                  className="text-xs"
                   style={{ color: "var(--status-live)" }}
                 >
                   Saved
@@ -578,20 +644,11 @@ export function SettingsPrivacyClient({
           </section>
         ) : null}
 
-        <section
-          aria-labelledby="account-overview-heading"
-          className="flex flex-col gap-5 border p-6"
-          style={{
-            backgroundColor: "var(--bg-surface1)",
-            borderColor: "var(--border-hairline)",
-            borderRadius: "var(--radius-card)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
+        <section id="account-overview" tabIndex={-1} aria-labelledby="account-overview-heading" className="settings-panel">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div>
               <h2 id="account-overview-heading" className="text-base font-semibold">
-                Account &amp; Publication
+                Account &amp; publication
               </h2>
               <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
                 Signed in as{" "}
@@ -615,7 +672,7 @@ export function SettingsPrivacyClient({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-mono text-lg font-medium">{publication.name}</p>
-                    <p className="font-mono text-xs" style={{ color: "var(--text-faint)" }}>
+                    <p className="text-xs" style={{ color: "var(--text-faint)" }}>
                       /@{publication.slug}
                     </p>
                   </div>
@@ -643,7 +700,7 @@ export function SettingsPrivacyClient({
                   </div>
                 </div>
                 <p
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
                   style={{ color: "var(--text-muted)" }}
                 >
                   <span>{postCounts.published} published</span>
@@ -674,16 +731,7 @@ export function SettingsPrivacyClient({
           </div>
         </section>
 
-        <section
-          aria-labelledby="data-export-heading"
-          className="flex flex-col gap-4 border p-6"
-          style={{
-            backgroundColor: "var(--bg-surface1)",
-            borderColor: "var(--border-hairline)",
-            borderRadius: "var(--radius-card)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
+        <section id="data-export" tabIndex={-1} aria-labelledby="data-export-heading" className="settings-panel">
           <div>
             <h2 id="data-export-heading" className="text-base font-semibold">
               Export your data
@@ -717,16 +765,7 @@ export function SettingsPrivacyClient({
           </div>
         </section>
 
-        <section
-          aria-labelledby="delete-account-heading"
-          className="flex flex-col gap-5 border p-6"
-          style={{
-            backgroundColor: "var(--bg-surface1)",
-            borderColor: "var(--border-hairline)",
-            borderRadius: "var(--radius-card)",
-            boxShadow: "var(--shadow-card)",
-          }}
-        >
+        <section id="delete-account" tabIndex={-1} aria-labelledby="delete-account-heading" className="settings-panel">
           <div>
             <div className="flex items-center gap-2">
               <span
@@ -880,6 +919,7 @@ export function SettingsPrivacyClient({
             </form>
           )}
         </section>
+        </div>
       </div>
     </main>
   );

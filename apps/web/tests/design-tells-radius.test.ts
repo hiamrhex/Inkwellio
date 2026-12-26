@@ -23,7 +23,7 @@ function source(relative: string): string {
 }
 
 function cssBlock(css: string, selector: string): string {
-  const start = css.indexOf(`${selector} {`);
+  const start = css.indexOf(`\n${selector} {`);
   if (start === -1) return "";
   const end = css.indexOf("}", start);
   return css.slice(start, end === -1 ? undefined : end);
@@ -40,7 +40,6 @@ const topics = source("../src/app/topics/[slug]/page.tsx");
 const CARD_SELECTORS = [
   ".feed-card",
   ".feed-empty",
-  ".topic-card",
   ".post-gate-card",
   ".spotlight-card",
   ".workspace-overview-header",

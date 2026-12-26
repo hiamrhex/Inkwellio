@@ -542,30 +542,65 @@ export function DashboardClient({
         ) : (
           <>
             <header className="ghost-dash-header">
-              <div className="ghost-dash-title-row">
-                <div className="min-w-0">
+              <div>
+                <div className="ghost-dash-title-row">
                   <h1 className="workspace-page-title">
                     {HEADING_BY_TAB[activeTab]}
                   </h1>
-                  <div className="workspace-pub-meta">
-                    <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                      {publication.name}
-                    </span>
-                    <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
-                      @{publication.slug}
-                    </span>
-                    <Link
-                      href={`/@${encodeURIComponent(publication.slug)}`}
-                      className="workspace-quiet-action"
-                    >
-                      View public page
-                    </Link>
-                    <Link href="/settings/privacy" className="workspace-quiet-action">
-                      Privacy &amp; export
-                    </Link>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleNewDraft}
+                    disabled={actionsLocked}
+                    className="workspace-header-new"
+                  >
+                    {busyAction === "create-post" ? "Starting…" : "New post"}
+                  </button>
                 </div>
+                <div className="workspace-pub-meta">
+                  <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
+                    {publication.name}
+                  </span>
+                  <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
+                    @{publication.slug}
+                  </span>
+                  <Link
+                    href={`/@${encodeURIComponent(publication.slug)}`}
+                    className="workspace-quiet-action"
+                  >
+                    View public page
+                  </Link>
+                  <Link href="/settings/privacy" className="workspace-quiet-action">
+                    Privacy &amp; export
+                  </Link>
+                </div>
+              </div>
 
+              <div className="ghost-dash-toolbar">
+                <div
+                  role="tablist"
+                  aria-label="Filter posts by lifecycle state"
+                  className="ghost-filter-bar"
+                >
+                  {TAB_LABELS.map((tab) => {
+                    const count = countForTab(tab.key);
+                    const selected = activeTab === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        data-tab={tab.key}
+                        aria-selected={selected}
+                        onClick={() => selectTab(tab.key)}
+                        className="ghost-filter-pill"
+                        data-active={selected ? "true" : undefined}
+                      >
+                        <span>{tab.label}</span>{" "}
+                        <span className="font-mono text-xs">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="ghost-dash-search-wrap">
                   <label htmlFor="post-search" className="sr-only">
                     Search posts by title
@@ -579,34 +614,6 @@ export function DashboardClient({
                     className="ghost-dash-search"
                   />
                 </div>
-              </div>
-
-              <div
-                role="tablist"
-                aria-label="Filter posts by lifecycle state"
-                className="ghost-filter-bar"
-              >
-                {TAB_LABELS.map((tab) => {
-                  const count = countForTab(tab.key);
-                  const selected = activeTab === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      role="tab"
-                      data-tab={tab.key}
-                      aria-selected={selected}
-                      onClick={() => selectTab(tab.key)}
-                      className="ghost-filter-pill"
-                      data-active={selected ? "true" : undefined}
-                    >
-                      <span>{tab.label}</span>{" "}
-                      <span className="font-mono text-xs">
-                        ({count})
-                      </span>
-                    </button>
-                  );
-                })}
               </div>
             </header>
 
@@ -622,25 +629,17 @@ export function DashboardClient({
                           ? "Nothing published yet"
                           : activeTab === "deleted"
                             ? "Trash is empty"
-                            : "Your desk is clear"}
+                            : "No active posts"}
                   </h2>
                   <p className="workspace-empty-copy" style={{ color: "var(--text-muted)" }}>
                     {titleQuery.trim() !== ""
                       ? "Try a different title or clear the search."
                       : activeTab === "deleted"
                         ? "Posts you move to trash appear here until you restore them."
-                        : "Write at your own pace. Your draft saves automatically as you type."}
+                        : activeTab === "published"
+                          ? "Publish a draft to make it available to readers."
+                          : "Choose New post to start writing."}
                   </p>
-                  {titleQuery.trim() === "" && posts.length === 0 ? (
-                    <button
-                      type="button"
-                      onClick={handleNewDraft}
-                      disabled={actionsLocked}
-                      className="workspace-header-new"
-                    >
-                      {busyAction === "create-post" ? "Creating..." : "Create your first post"}
-                    </button>
-                  ) : null}
                 </div>
               ) : (
                 <ul className="ghost-post-list">

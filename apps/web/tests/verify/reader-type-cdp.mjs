@@ -52,6 +52,7 @@ const POST_SLUG = "the-pressing-trap-that-never-closed";
 const MONO = /IBM Plex Mono/i;
 const DISPLAY = /Instrument Serif/i;
 const READING = /Newsreader/i;
+const UI_SANS = /IBM Plex Sans/i;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -369,7 +370,7 @@ async function main() {
           path: "/feed",
           expectations: [
             ["feedPublication", MONO, "IBM Plex Mono"],
-            ["feedTitle", DISPLAY, "Instrument Serif"],
+            ["feedTitle", READING, "Newsreader"],
             ["feedExcerpt", READING, "Newsreader"],
           ],
         },
@@ -387,8 +388,8 @@ async function main() {
           path: "/dashboard",
           expectations: [
             ["dashboardMeta", MONO, "IBM Plex Mono"],
-            ["dashboardTitle", DISPLAY, "Instrument Serif"],
-            ["dashboardPostTitle", DISPLAY, "Instrument Serif"],
+            ["dashboardTitle", UI_SANS, "IBM Plex Sans"],
+            ["dashboardPostTitle", UI_SANS, "IBM Plex Sans"],
           ],
         },
         {

@@ -163,14 +163,9 @@ const READER_ROUTES = [
     src: topicRoute,
     trail: ["Home", "Topics", "{topicName}"],
   },
-  {
-    route: "/p/[handle]/[slug]",
-    src: postRoute,
-    trail: ["Home", "@{publication.slug}", "{post.title}"],
-  },
 ] as const;
 
-describe("every reader route shares one breadcrumb system", () => {
+describe("search and topic routes share one breadcrumb system", () => {
   for (const { route, src, trail } of READER_ROUTES) {
     describe(route, () => {
       it("uses the shared publication-breadcrumb classes", () => {
@@ -209,5 +204,16 @@ describe("every reader route shares one breadcrumb system", () => {
     expect(link, ".publication-breadcrumb-link rule is missing").not.toBe("");
     expect(link).toContain("min-width: 44px");
     expect(link).toContain("min-height: 44px");
+  });
+});
+
+describe("article reading navigation", () => {
+  it("links signed-in readers to Feed and guests to the publication, with Topics available to both", () => {
+    expect(postRoute).toContain('aria-label="Reading navigation"');
+    expect(postRoute).toContain('href={session === null ?');
+    expect(postRoute).toContain(': "/feed"}');
+    expect(postRoute).toContain('href="/topics" prefetch={false}');
+    expect(postRoute).not.toContain('aria-label="Breadcrumb"');
+    expect(cssBlock(css, ".article-reading-nav a")).toContain("min-height: 44px");
   });
 });

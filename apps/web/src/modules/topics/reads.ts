@@ -24,6 +24,7 @@ const UUID_PATTERN =
 
 export type TopicSummary = TopicRecord & {
   readonly publishedCount: number;
+  readonly latestPublicTitle?: string | null;
 };
 
 export type TopicPostItem = {
@@ -84,13 +85,33 @@ export function normalizeTopicSlug(rawSlug: string): string | undefined {
 }
 
 /** Lists all curated topics with counts of published, non-deleted posts only. */
-export async function listTopics(executor: Executor): Promise<TopicSummary[]> {
+export async function listTopics(
+  executor: Executor,
+  options?: { readonly includeLatestPublicTitle: boolean },
+): Promise<TopicSummary[]> {
+  const latestPublicTitle = options?.includeLatestPublicTitle
+    ? sql`, (
+        SELECT revision.title
+          FROM post_topics assignment
+          JOIN posts story ON story.id = assignment.post_id
+          JOIN post_revisions revision
+            ON revision.id = story.published_revision_id AND revision.post_id = story.id
+         WHERE assignment.topic_id = t.id
+           AND story.status = 'published'
+           AND story.visibility = 'public'
+           AND story.deleted_at IS NULL
+           AND story.published_at IS NOT NULL
+         ORDER BY story.published_at DESC, story.id DESC
+         LIMIT 1
+      ) AS latest_public_title`
+    : sql``;
   const q: Queryable = queryable(executor);
   const found = await rows<{
     id: string;
     slug: string;
     name: string;
     published_count: unknown;
+    latest_public_title?: string | null;
   }>(
     q,
     sql`
@@ -98,6 +119,7 @@ export async function listTopics(executor: Executor): Promise<TopicSummary[]> {
              t.slug,
              t.name,
              COUNT(p.id)::bigint AS published_count
+             ${latestPublicTitle}
         FROM topics t
         LEFT JOIN post_topics pt
           ON pt.topic_id = t.id
@@ -116,6 +138,7 @@ export async function listTopics(executor: Executor): Promise<TopicSummary[]> {
     slug: entry.slug,
     name: entry.name,
     publishedCount: toNumber(entry.published_count),
+    ...(options?.includeLatestPublicTitle ? { latestPublicTitle: entry.latest_public_title ?? null } : {}),
   }));
 }
 

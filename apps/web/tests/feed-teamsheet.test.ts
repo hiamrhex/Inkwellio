@@ -93,7 +93,7 @@ describe("feed card teamsheet row", () => {
 
     const title = cssBlock(css, ".feed-card-title");
     expect(cssValue(title, "margin")).toBe("6px 0 0");
-    expect(cssValue(title, "font-family")).toBe("var(--font-display)");
+    expect(cssValue(title, "font-family")).toBe("var(--font-serif)");
     expect(cssValue(title, "font-size")).toBe("clamp(1.625rem, 3vw, 2rem)");
     expect(cssValue(title, "font-weight")).toBe("400");
     expect(cssValue(title, "letter-spacing")).toBe("-0.02em");
@@ -104,16 +104,15 @@ describe("feed card teamsheet row", () => {
     expect(cssValue(excerpt, "font-family")).toBe("var(--font-serif)");
   });
 
-  it("keeps the marker column fixed on mobile", () => {
+  it("gives the story the full row width on mobile", () => {
     const mobile = mobileFeedBlock(css);
     expect(mobile, "feed mobile rule is missing").not.toBe("");
     expect(cssValue(cssBlock(mobile, ".feed-card"), "padding")).toBe(
       "16px 18px 14px",
     );
-    expect(
-      cssBlock(mobile, ".feed-card-row"),
-      "the marker column must not reflow on mobile",
-    ).toBe("");
+    expect(cssValue(cssBlock(mobile, ".feed-card-row"), "grid-template-columns")).toBe(
+      "minmax(0, 1fr)",
+    );
   });
 
   it("nests the date marker beside the body", () => {

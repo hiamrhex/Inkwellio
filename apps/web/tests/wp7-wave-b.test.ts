@@ -135,13 +135,17 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     );
 
     expect(html).toContain("workspace-shell");
+    expect(html).toContain('aria-label="Workspace"');
+    expect(html).toContain(">Read</a>");
+    expect(html).toContain(">Write</a>");
     expect(html).toContain("workspace-sidebar");
     expect(html).toContain('href="/feed"');
     expect(html).toContain('href="/dashboard"');
     expect(html).toContain('href="/topics"');
     expect(html).toContain('href="/search"');
     expect(html).toContain('href="/settings/privacy"');
-    expect(html).toContain("New post");
+    expect(html).not.toContain("New post");
+    expect(html).not.toContain("Filter your posts");
     expect(html).not.toContain("data-motion-toggle");
     expect(html).not.toContain('href="/history"');
     expect(html).not.toContain("inkwellio.example");
@@ -218,7 +222,7 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(cssSrc).toContain(".site-header-bar:has(.nav-auth-slot button) ~ main .cta-signed-in");
   });
 
-  it("topics directory renders a two-column card grid and no bogus breadcrumb", () => {
+  it("topics directory groups populated and quiet topics without a redundant breadcrumb", () => {
     const topicsSrc = fs.readFileSync(
       path.join(root, "apps/web/src/app/topics/page.tsx"),
       "utf8",
@@ -229,14 +233,8 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(topicsSrc).not.toContain('href="/search"');
     expect(topicsSrc).toContain('activePath="/topics"');
 
-    const cssSrc = fs.readFileSync(
-      path.join(root, "apps/web/src/app/globals.css"),
-      "utf8",
-    );
-    const gridBlock = cssSrc.slice(cssSrc.indexOf(".topics-grid"), cssSrc.indexOf(".topic-card-name"));
-    expect(gridBlock).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
-    expect(gridBlock).toContain("gap: 24px");
-    expect(gridBlock).toMatch(/\.topic-card:hover\s*\{[^}]*translateY\(-4px\)/);
+    expect(topicsSrc).toContain("reading-topic-headline");
+    expect(topicsSrc).toContain("Topics without posts");
   });
 
   it("DashboardClient renders live URL preview on setup and Publish/Unpublish + Trash/Restore + Settings links when ready", () => {
@@ -268,7 +266,7 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
       }),
     );
     expect(draftHtml).not.toContain('href="/history"');
-    expect(draftHtml).not.toContain("workspace-header-new");
+    expect(draftHtml.match(/>New post<\/button>/g)).toHaveLength(1);
     expect(draftHtml).toContain('href="/settings/privacy"');
     expect(draftHtml).toContain(">Publish<");
     expect(draftHtml).toContain(">All</span>");

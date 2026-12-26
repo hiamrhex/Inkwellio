@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ReaderChrome } from "@/components/reader-chrome";
+import { resolveStudioSession } from "@/components/studio/server-data";
 import type { FeedCursor } from "@/modules/posts";
 import { withPublicDbTimeout } from "@/modules/search";
 import { fetchTopicPublishedPage, normalizeTopicSlug } from "@/modules/topics";
@@ -13,7 +15,7 @@ const PAGE_STYLE: CSSProperties = {
   maxWidth: "44rem", // 704px
   marginInline: "auto",
   paddingInline: "clamp(1rem, 3vw, 1.5rem)",
-  paddingTop: "5.75rem",
+  paddingTop: "var(--reader-top-spacing, 5.75rem)",
   paddingBottom: "3.5rem",
   flex: 1,
 };
@@ -21,15 +23,16 @@ const PAGE_STYLE: CSSProperties = {
 const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
 
-function Breadcrumb({ topicName }: { topicName?: string }) {
+async function Breadcrumb({ topicName }: { topicName?: string }) {
+  const session = await resolveStudioSession(await headers());
   return (
     <nav aria-label="Breadcrumb" className="publication-breadcrumb">
       <Link
-        href="/"
+        href={session ? "/feed" : "/"}
         prefetch={false}
         className={`publication-breadcrumb-link ${FOCUS_RING}`}
       >
-        Home
+        {session ? "Read" : "Home"}
       </Link>
       <span className="publication-breadcrumb-sep" aria-hidden="true">
         /

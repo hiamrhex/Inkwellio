@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { ReadingPitch } from "@/components/reading-pitch";
 import {
   FEED_TABS,
   type FeedPostDto,
@@ -12,17 +13,6 @@ import {
 
 const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
-
-function keepTopicPillVisible(event: FocusEvent<HTMLDivElement>) {
-  const target = event.target;
-  if (!(target instanceof HTMLElement) || !target.classList.contains("feed-topic-pill")) {
-    return;
-  }
-  // Chromium leaves a partially visible pill clipped at the horizontal
-  // scrollport edge when focus moves by keyboard. Reveal the whole pill so
-  // its 2px outline and 2px offset stay inside .feed-topics.
-  target.scrollIntoView({ block: "nearest", inline: "nearest" });
-}
 
 interface FeedViewProps {
   readonly initialPosts: readonly FeedPostDto[];
@@ -39,7 +29,12 @@ interface FeedResponse {
 }
 
 function dateLabel(value: string): string {
-  return value.slice(0, 10);
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value.slice(0, 10)
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+      }).format(date);
 }
 
 export function FeedView({
@@ -253,14 +248,12 @@ export function FeedView({
   const emptyGeneral = isEmpty && !emptyFollowing;
 
   return (
-    <main id="main-content" className="feed-main">
+    <main id="main-content" className="feed-main reading-feed">
       <header className="feed-header">
         <div>
-          <h1 className="feed-title">Home</h1>
-          <p className="feed-intro">Football analysis, history and culture from independent writers.</p>
+          <h1 className="feed-title">Feed</h1>
         </div>
         <div className="feed-header-actions">
-          <Link href="/search" className="feed-tune-toggle feed-search-link">Search posts</Link>
           <button
             ref={tuneToggleRef}
             type="button"
@@ -269,7 +262,7 @@ export function FeedView({
             aria-controls="feed-tune-panel"
             onClick={() => setTuneOpen((open) => !open)}
           >
-            Tune feed
+            Feed settings{topic !== "" ? " (1)" : ""}
           </button>
         </div>
       </header>
@@ -283,33 +276,10 @@ export function FeedView({
             aria-selected={tab === item.key}
             className="feed-tab"
             data-active={tab === item.key ? "true" : undefined}
+            data-view={item.key}
             onClick={() => selectTab(item.key)}
           >
             {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="feed-topics" aria-label="Filter by topic" onFocus={keepTopicPillVisible}>
-        <button
-          type="button"
-          className="feed-topic-pill"
-          data-active={topic === "" ? "true" : undefined}
-          aria-pressed={topic === ""}
-          onClick={() => selectTopic("")}
-        >
-          All topics
-        </button>
-        {topics.map((item) => (
-          <button
-            key={item.slug}
-            type="button"
-            className="feed-topic-pill"
-            data-active={topic === item.slug ? "true" : undefined}
-            aria-pressed={topic === item.slug}
-            onClick={() => selectTopic(item.slug)}
-          >
-            {item.name}
           </button>
         ))}
       </div>
@@ -346,7 +316,7 @@ export function FeedView({
           </p>
           <p className="feed-empty-copy">
             {tab === "for_you"
-              ? "Follow a publication or pick a few topics in Tune feed to shape this view."
+              ? "Follow a publication or pick a few topics in Feed settings to shape this view."
               : "Nothing has been published yet. Check back soon, or browse topics to find writers."}
           </p>
           <Link href="/topics" className={`feed-empty-link ${FOCUS_RING}`}>
@@ -355,17 +325,23 @@ export function FeedView({
         </div>
       ) : null}
 
-      <ul className="feed-list">
-        {posts.map((post) => {
+      <ul className="feed-list" aria-busy={loading}>
+        {posts.map((post, index) => {
           const isOwnPublication =
             ownPublicationSlug !== null &&
             post.publication.slug === ownPublicationSlug;
           const following =
-            followState[post.publication.slug] === true ||
-            post.publication.isFollowing;
+            followState[post.publication.slug] ?? post.publication.isFollowing;
           const followPending = pendingFollow[post.publication.slug] === true;
           return (
-            <li key={post.id} className="feed-card">
+            <li key={post.id} className="feed-card" data-lead={index === 0 && !post.locked ? "true" : undefined}>
+              {index === 0 && !post.locked ? (
+                <div className="feed-lead-heading">
+                  <span>Lead story</span>
+                  <ReadingPitch key={tab + ":" + topic} />
+                </div>
+              ) : null}
+              {index === 1 ? <p className="feed-more-heading">More stories</p> : null}
               <div className="feed-card-row">
                 <div className="feed-card-marker">
                   <time className="feed-date" dateTime={post.publishedAt}>
@@ -487,6 +463,14 @@ export function FeedView({
                 ×
               </button>
             </div>
+
+            <label className="workspace-appearance feed-current-topic">
+              Show posts about
+              <select value={topic} onChange={(event) => selectTopic(event.currentTarget.value)}>
+                <option value="">All topics</option>
+                {topics.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
+              </select>
+            </label>
 
             <fieldset className="feed-tune-group">
               <legend className="feed-tune-legend">Topics you read</legend>

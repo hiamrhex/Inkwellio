@@ -33,27 +33,22 @@ describe("public discovery layout regression guard", () => {
     expect(topics).toContain('paddingInline: "clamp(1rem, 3vw, 1.5rem)"');
   });
 
-  it("renders /topics as a 2-column grid with 24px gaps and no colliding count row", () => {
+  it("shows topics with published posts first and keeps empty topics discoverable", () => {
     expect(topics).toContain('className="topics-grid"');
     expect(topics).toContain('className="topic-card"');
     expect(topics).not.toContain("TOPIC_ROW_STYLE");
     expect(topics).not.toContain("TOPIC_COUNT_STYLE");
     expect(topics).toContain('activePath="/topics"');
 
-    const gridBlock = css.slice(css.indexOf(".topics-grid"), css.indexOf(".topic-card-name"));
-    expect(gridBlock).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
-    expect(gridBlock).toContain("gap: 24px");
-    expect(gridBlock).toContain("padding: 24px");
-    expect(gridBlock).toMatch(/\.topic-card:hover\s*\{[^}]*translateY\(-4px\)/);
+    expect(topics).toContain("reading-topic-headline");
+    expect(topics).toContain('<details className="topics-quiet">');
+    expect(topics.indexOf("activeTopics.map")).toBeLessThan(topics.indexOf("quietTopics.map"));
   });
 
-  it("gives each topic card a >= 44px target, visible focus ring and 32px desktop padding", () => {
+  it("gives each topic row a 56px target and visible focus ring", () => {
     const cardBlock = css.slice(css.indexOf(".topic-card {" ), css.indexOf(".topic-card:hover"));
-    expect(cardBlock).toContain("min-height: 120px");
-    expect(cardBlock).toContain("background: var(--bg-surface1)");
-    expect(cardBlock).toContain("box-shadow: var(--shadow-card)");
+    expect(cardBlock).toContain("min-height: 56px");
     expect(css).toMatch(/\.topic-card:focus-visible\s*\{[^}]*outline/);
-    expect(css).toMatch(/@media \(min-width: 1024px\)\s*\{\s*\.topic-card\s*\{\s*padding: 32px/);
   });
 
   it("lets a reader navigate out of /topics through the shared reader shell", () => {
@@ -72,7 +67,7 @@ describe("public discovery layout regression guard", () => {
       ["/search", search],
     ] as const) {
       expect(text, `${name} needs width: 100%`).toContain('width: "100%"');
-      expect(text, `${name} needs a home link`).toContain('href="/"');
+      expect(text, `${name} needs a session-aware home link`).toContain('href={session ? "/feed" : "/"}');
     }
     expect(search, "/search needs a link back to /topics").toContain('href="/topics"');
     expect(topicDetail, "/topics/[slug] needs a link back to /topics").toContain('href="/topics"');

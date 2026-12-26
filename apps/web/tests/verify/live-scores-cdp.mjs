@@ -440,14 +440,14 @@ async function runStripCase(cdp, base, viewport, theme) {
   assertCond(m.smallMainTargets.length === 0, `${prefix}: main controls are at least 44px`, m.smallMainTargets);
   assertCond(m.topics.title === "Topics", `${prefix}: topics title unchanged`, m.topics.title);
   assertCond(
-    m.topics.subtitle === "Curated football writing channels",
-    `${prefix}: topics subtitle unchanged`,
+    m.topics.subtitle === "Browse football stories by subject.",
+    `${prefix}: topics introduction describes browsing`,
     m.topics.subtitle,
   );
   assertCond(m.topics.grid && m.topics.cards > 0, `${prefix}: topics grid still renders`, m.topics);
   assertCond(
-    /^\d+ stor(y|ies)$/.test(m.topics.firstCount || ""),
-    `${prefix}: topic counts unchanged`,
+    /^\d+ posts?$/.test(m.topics.firstCount || "") || m.topics.firstCount === null,
+    `${prefix}: published topic counts are labeled`,
     m.topics.firstCount,
   );
 

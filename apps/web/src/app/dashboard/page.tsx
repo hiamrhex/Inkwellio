@@ -87,7 +87,7 @@ async function DashboardShellResolver({
   const filter = parseFilter(params.filter);
 
   return (
-    <WorkspaceShell activePath="/dashboard" activeFilter={filter}>
+    <WorkspaceShell activePath="/dashboard">
       <DashboardLoader filter={filter} />
     </WorkspaceShell>
   );
@@ -101,7 +101,7 @@ export default function DashboardPage({
   return (
     <Suspense
       fallback={
-        <WorkspaceShell activePath="/dashboard" activeFilter="all">
+        <WorkspaceShell activePath="/dashboard">
           <main
             id="main-content"
             className="workspace-main py-12"

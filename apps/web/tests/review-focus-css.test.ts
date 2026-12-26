@@ -106,26 +106,14 @@ describe("review focus-ring CSS guards", () => {
     ).toBe(true);
   });
 
-  it("pads the feed topic scrollport so all ring edges fit inside the clip box", () => {
-    const feedTopics = rulesFor(".feed-topics");
-    expect(feedTopics.length).toBeGreaterThan(0);
-    const rule = feedTopics.find((candidate) =>
-      hasDeclaration(candidate.declarations, "overflow-x", /auto/),
-    );
-    expect(rule).toBeDefined();
-    expect(hasDeclaration(rule!.declarations, "margin", /12px -4px 4px/)).toBe(true);
-    expect(hasDeclaration(rule!.declarations, "padding", /4px 4px 8px/)).toBe(true);
-    expect(hasDeclaration(rule!.declarations, "scroll-padding", /4px/)).toBe(true);
-  });
-
-  it("scrolls a keyboard-focused topic pill fully into the row", () => {
+  it("offers topic filtering in the feed settings select without a second rail", () => {
     const feedSource = fs.readFileSync(
       path.resolve(__dirname, "../src/components/feed/feed-view.tsx"),
       "utf8",
     );
-    expect(feedSource).toContain('className="feed-topics"');
-    expect(feedSource).toContain("onFocus={keepTopicPillVisible}");
-    expect(feedSource).toContain('target.scrollIntoView({ block: "nearest", inline: "nearest" })');
+    expect(feedSource).not.toContain('className="feed-topics"');
+    expect(feedSource).toContain("Show posts about");
+    expect(feedSource).toContain("<select value={topic}");
   });
 
   it("keeps scroll padding on in-app scroll regions and hides the closed mobile drawer", () => {

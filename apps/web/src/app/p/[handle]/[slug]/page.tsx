@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { CommentsSection } from "@/components/comments/comments-section";
 import type { CommentDto } from "@/components/comments/comment-types";
 import { EditorialFontReady } from "@/components/editorial-font-ready";
+import { ReadingPitch } from "@/components/reading-pitch";
 import { FollowButton } from "@/components/follow-button";
 import { SiteShell } from "@/components/site-shell";
 import { WorkspaceShell } from "@/components/workspace-shell";
@@ -29,7 +30,7 @@ const PAGE_STYLE: CSSProperties = {
 /**
  * Guest readers sit under the fixed 60px site header. Let the responsive
  * utility classes below supply `paddingTop`: 2.5rem on desktop, 5.75rem on
- * narrow viewports where the breadcrumb would run under the header logo.
+ * narrow viewports where article navigation would run under the header logo.
  */
 const GUEST_PAGE_STYLE: CSSProperties = {
   ...PAGE_STYLE,
@@ -98,55 +99,37 @@ async function PostArticleView({
       style={session === null ? GUEST_PAGE_STYLE : PAGE_STYLE}
     >
       <EditorialFontReady />
-      <nav aria-label="Breadcrumb" className="publication-breadcrumb">
+      <nav aria-label="Reading navigation" className="article-reading-nav">
         <Link
-          href={session === null ? "/" : "/feed"}
+          href={session === null ? `/@${encodeURIComponent(publication.slug)}` : "/feed"}
           prefetch={false}
-          className={`publication-breadcrumb-link ${FOCUS_RING}`}
+          className={FOCUS_RING}
         >
-          Home
+          <span aria-hidden="true">←</span> {session === null ? "Publication" : "Feed"}
         </Link>
-        <span className="publication-breadcrumb-sep" aria-hidden="true">
-          /
-        </span>
-        <Link
-          href={`/@${encodeURIComponent(publication.slug)}`}
-          prefetch={false}
-          className={`publication-breadcrumb-link ${FOCUS_RING}`}
-        >
-          @{publication.slug}
-        </Link>
-        <span className="publication-breadcrumb-sep" aria-hidden="true">
-          /
-        </span>
-        <span aria-current="page" className="publication-breadcrumb-current">
-          {post.title}
-        </span>
+        <Link href="/topics" prefetch={false} className={FOCUS_RING}>Topics</Link>
+        <ReadingPitch />
       </nav>
 
       <article>
-        <header
-          className="mb-8 pb-4"
-          style={{ borderBottom: "1px solid var(--border-hairline)" }}
-        >
-          <h1
-            className="text-3xl font-normal tracking-tight text-[var(--text-primary)] sm:text-4xl"
-            style={{ fontFamily: "var(--font-display)", lineHeight: 1.1 }}
-          >
+        <header className="article-masthead">
+          <h1 className="article-headline">
             {post.title}
           </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--text-faint)]">
+          <div className="article-byline">
             <Link
               href={`/@${encodeURIComponent(publication.slug)}`}
+              prefetch={false}
               className={`py-3 -my-3 font-mono font-medium text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
             >
               {publication.name}
             </Link>
             <time
               dateTime={post.publishedAt.toISOString()}
-              className="font-mono text-xs"
             >
-              {post.publishedAt.toISOString().slice(0, 10)}
+              {new Intl.DateTimeFormat("en-GB", {
+                day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+              }).format(post.publishedAt)}
             </time>
             {locked ? (
               <span className="post-lock-badge">Followers only</span>
@@ -196,7 +179,7 @@ async function PostArticleView({
   );
 
   if (session === null) {
-    return <SiteShell>{content}</SiteShell>;
+    return <SiteShell minimalHeader>{content}</SiteShell>;
   }
   return <WorkspaceShell>{content}</WorkspaceShell>;
 }

@@ -310,6 +310,10 @@ function measureScript(route) {
         markerWidth: markerRect ? Math.round(markerRect.width) : null,
         markerLeftOfTitle:
           markerRect && titleRect ? markerRect.right <= titleRect.left : null,
+        markerAboveTitle:
+          markerRect && titleRect
+            ? markerRect.bottom <= titleRect.top && Math.abs(markerRect.left - titleRect.left) <= 1
+            : null,
         dateFamily: date ? cs(date).fontFamily : null,
         dateSize: date ? parseFloat(cs(date).fontSize) : null,
         dateVariant: date ? cs(date).fontVariantNumeric : null,
@@ -482,13 +486,8 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
     assertCond(Boolean(f), `${prefix}: feed card found`, f);
     if (f) {
       assertCond(
-        f.markerWidth === 64,
-        `${prefix}: date marker is a fixed 4rem`,
-        f.markerWidth,
-      );
-      assertCond(
-        f.markerLeftOfTitle === true,
-        `${prefix}: marker sits left of the body`,
+        viewport.mobile ? f.markerAboveTitle === true : f.markerWidth === 64 && f.markerLeftOfTitle === true,
+        `${prefix}: date sits above the story on mobile and in a 4rem column on desktop`,
         f,
       );
       assertCond(
@@ -503,12 +502,12 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
       );
       assertCond(
         f.titleFamily !== f.dateFamily,
-        `${prefix}: title uses the display face`,
+        `${prefix}: title is distinct from metadata`,
         { title: f.titleFamily, date: f.dateFamily },
       );
       assertCond(
-        f.excerptFamily !== f.titleFamily,
-        `${prefix}: excerpt uses the reading face`,
+        f.excerptFamily === f.titleFamily,
+        `${prefix}: headline and excerpt share the reading face`,
         { excerpt: f.excerptFamily, title: f.titleFamily },
       );
       assertCond(
@@ -975,7 +974,6 @@ async function main() {
         {
           label: "topics-index",
           path: "/topics",
-          cards: [".topic-card"],
           meta: [],
           sentence: [],
           requireCard: true,
@@ -983,7 +981,7 @@ async function main() {
         {
           label: "feed",
           path: "/feed",
-          cards: [".feed-card", ".feed-empty"],
+          cards: [".feed-empty"],
           meta: [".feed-card-meta"],
           sentence: [".feed-eyebrow", ".feed-lock-badge", ".feed-tune-legend"],
           open: "button[aria-controls='feed-tune-panel']",
@@ -1034,7 +1032,6 @@ async function main() {
         {
           label: "topics",
           path: TOPIC_PATH,
-          cards: [".topic-card"],
           meta: ["main ul li p.text-xs"],
           sentence: [],
         },

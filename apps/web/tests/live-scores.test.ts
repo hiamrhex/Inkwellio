@@ -417,8 +417,8 @@ describe("live scores design rules", () => {
   it("mounts the strip on /topics only", () => {
     expect(page).toContain('from "@/modules/scores"');
     expect(page).toContain('from "@/components/scores/scores-strip"');
-    expect(page).toContain("<ScoresStrip snapshot={scores} />");
+    expect(page).toContain("<DirectoryScores snapshot={scoresPromise} />");
     expect(page).toContain("const scoresPromise = getScoresSnapshot();");
-    expect(page).toContain("const scores = await scoresPromise;");
+    expect(page).toContain("<ScoresStrip snapshot={await snapshot} />");
   });
 });

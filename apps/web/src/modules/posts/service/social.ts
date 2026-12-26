@@ -620,7 +620,7 @@ export async function getFeed(
 ): Promise<{ posts: readonly FeedPostView[]; nextCursor: string | null }> {
   const limit = Math.min(Math.max(1, Math.trunc(options.limit)), 50);
   const prefs = options.actorId === null
-    ? { topicSlugs: [] as readonly string[], defaultTab: "for_you" as FeedTab }
+    ? { topicSlugs: [] as readonly string[], defaultTab: "latest" as FeedTab }
     : await getReaderPreferences(executor, options.actorId);
   const topicFilter = options.topic?.trim().toLowerCase() ?? "";
 

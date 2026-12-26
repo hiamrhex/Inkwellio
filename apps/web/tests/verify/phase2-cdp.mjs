@@ -520,19 +520,41 @@ async function main() {
     );
 
     if (process.env.INKWELLIO_VERIFY_WORKSPACE === "1") {
-      const title = `Touchline analysis ${RUN_TAG}`;
-      const body = "The midfield dropped deeper after half time.";
+      const title = "Why the midfield dropped deeper";
+      const lead = "The midfield dropped deeper after half time.";
+      const body = `${lead} The first pass out of defence was suddenly easier because both midfielders could receive facing forward.\n\nThe change also moved the pressure further from goal. Instead of playing through a crowded middle, the team could find the wide player early and advance together.`;
+      await writerCtx.waitForText("No active posts");
+      await writerCtx.saveShot("posts-empty-desktop.png");
+      assertCond(await writerCtx.evalFn('document.querySelector(".workspace-modes a[href=\'/dashboard\']")?.getAttribute("aria-current") === "true"'), "Write is marked current on the desktop Posts screen");
+      await cdp.call("Emulation.setDeviceMetricsOverride", {
+        width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+      }, writerCtx.sessionId);
+      await writerCtx.saveShot("posts-empty-mobile.png");
+      const layout = await writerCtx.inspectLayout();
+      assertCond(layout.overflowPx <= 0, "Posts fits a 390px phone viewport", layout.overflowPx);
+      assertCond(await writerCtx.evalFn(`Array.from(document.querySelectorAll("main header button")).some((button) => button.textContent.trim() === "New post" && button.getBoundingClientRect().height >= 44)`), "New post is reachable in the main header on mobile");
       await writerCtx.clickButtonByText("New post");
       const studioUrl = await writerCtx.waitForUrlIncludes("/studio/");
       if (!studioUrl) throw new Error("New post did not open the editor");
       await writerCtx.waitForText("Save draft");
       await writerCtx.setInputValue("#post-title", title);
       await writerCtx.setInputValue("#post-body", body);
+      assertCond(await writerCtx.evalFn('Boolean(document.querySelector(".studio-writing-sheet")?.getBoundingClientRect().width) && document.documentElement.scrollWidth <= innerWidth'), "Mobile editor fits the viewport");
+      await writerCtx.saveShot("editor-mobile.png");
+      await cdp.call("Emulation.setDeviceMetricsOverride", {
+        width: 1440, height: 900, deviceScaleFactor: 1, mobile: false,
+      }, writerCtx.sessionId);
+      await writerCtx.saveShot("editor-desktop.png");
+      await cdp.call("Emulation.setDeviceMetricsOverride", {
+        width: 390, height: 844, deviceScaleFactor: 1, mobile: true,
+      }, writerCtx.sessionId);
       await writerCtx.clickButtonByText("Save draft");
       if (!(await writerCtx.waitForText("Saved"))) throw new Error("Draft did not save");
       await writerCtx.evalFn('document.querySelector("a.studio-back-link")?.click()');
-      await writerCtx.waitForUrlIncludes("/dashboard");
-      await writerCtx.waitForText(title);
+      if (!(await writerCtx.waitForUrlIncludes("/dashboard"))) throw new Error("Posts link did not return to Dashboard");
+      await writerCtx.goto(`${baseUrl}/dashboard`);
+      if (!(await writerCtx.waitForText(title))) throw new Error("Dashboard did not show the saved draft");
+      await writerCtx.saveShot("posts-draft-mobile.png");
       await writerCtx.evalFn('document.querySelector("a.ghost-post-title-link")?.click()');
       await writerCtx.waitForUrlIncludes("/studio/");
       await writerCtx.waitForText("Save draft");
@@ -546,15 +568,82 @@ async function main() {
       assertCond(Boolean(liveHref), "Publishing exposes the public post link");
       if (!liveHref) throw new Error("No public post link");
       await writerCtx.goto(liveHref);
-      assertCond(await writerCtx.waitForText(body), "Public link displays the post");
+      assertCond(await writerCtx.waitForText(lead), "Public link displays the post");
+      const publicReader = await openContextPage(cdp, { width: 390, height: 844, mobile: true, theme: "dark" });
+      try {
+        await publicReader.goto(liveHref);
+        assertCond(await publicReader.waitForText(lead), "Signed-out mobile reader can read the published article");
+        assertCond(await publicReader.evalFn(`(() => {
+          const breadcrumb = document.querySelector(".article-page .publication-breadcrumb");
+          const masthead = document.querySelector(".site-header-bar");
+          return Boolean(breadcrumb && masthead && breadcrumb.getBoundingClientRect().top >= masthead.getBoundingClientRect().bottom);
+        })()`), "The mobile article breadcrumb clears the site header");
+        await publicReader.saveShot("article-mobile.png");
+        await cdp.call("Emulation.setDeviceMetricsOverride", {
+          width: 1440, height: 900, deviceScaleFactor: 1, mobile: false,
+        }, publicReader.sessionId);
+        await publicReader.saveShot("article-desktop.png");
+      } finally {
+        await publicReader.dispose();
+      }
       await writerCtx.goto(`${baseUrl}/feed`);
-      await writerCtx.waitForText("Search posts");
-      await writerCtx.evalFn('document.querySelector("a.feed-search-link")?.click()');
+      await writerCtx.waitForText("Feed settings");
+      await writerCtx.evalFn('Array.from(document.querySelectorAll("[role=tab]")).find((tab) => tab.textContent.trim() === "Latest")?.click()');
+      if (!(await writerCtx.waitForText(title))) throw new Error("Latest did not show the published post");
+      assertCond(await writerCtx.evalFn('!document.querySelector(".feed-topics")'), "Feed has no duplicated category rail");
+      await writerCtx.clickButtonByText("Feed settings");
+      assertCond(await writerCtx.evalFn('Boolean(document.querySelector("#feed-tune-panel .feed-current-topic select"))'), "One settings panel contains the topic filter");
+      await writerCtx.evalFn('document.querySelector(".feed-tune-close")?.click()');
+      const storyLayout = await writerCtx.evalFn(`(() => {
+        const row = document.querySelector(".feed-card-row");
+        const story = row?.querySelector(".feed-card-body");
+        const heading = story?.querySelector(".feed-card-title");
+        return {
+          rowWidth: row?.getBoundingClientRect().width ?? 0,
+          storyWidth: story?.getBoundingClientRect().width ?? 0,
+          headingTop: heading?.getBoundingClientRect().top ?? Infinity,
+        };
+      })()`);
+      assertCond(storyLayout.storyWidth > 0 && storyLayout.storyWidth >= storyLayout.rowWidth - 1 && storyLayout.headingTop < 350, "Mobile Latest gives the lead story a full row near the top", storyLayout);
+      assertCond(await writerCtx.evalFn('Boolean(document.querySelector(".feed-card[data-lead=true]")) && document.querySelector(".workspace-reading-links")?.getBoundingClientRect().height === 0 && document.querySelector(".workspace-feed-search")?.getBoundingClientRect().width >= 44'), "Mobile lead has direct Search and no extra discovery row");
+      await writerCtx.saveShot("feed-latest-mobile.png");
+      await writerCtx.evalFn('document.querySelector(".workspace-topbar .workspace-icon-btn")?.click()');
+      assertCond(await writerCtx.evalFn(`(() => {
+        const appearance = document.querySelector(".workspace-appearance select");
+        if (!appearance || appearance.options.length !== 3) return false;
+        appearance.value = "light";
+        appearance.dispatchEvent(new Event("change", { bubbles: true }));
+        return document.documentElement.dataset.theme === "light";
+      })()`), "Mobile menu offers System, Light, and Dark and applies Light");
+      await writerCtx.evalFn('document.querySelector("#workspace-sidebar a[href=\'/topics\']")?.click()');
+      assertCond(Boolean(await writerCtx.waitForUrlIncludes("/topics")) && await writerCtx.waitForText("Browse football stories by subject."), "Topics opens the signed-in directory");
+      await cdp.call("Emulation.setDeviceMetricsOverride", {
+        width: 785, height: 894, deviceScaleFactor: 1, mobile: false,
+      }, writerCtx.sessionId);
+      assertCond(await writerCtx.evalFn('!document.querySelector(".topics-quiet")?.open'), "Empty topics stay collapsed at review width");
+      await writerCtx.saveShot("topics-tablet-light.png");
+      await writerCtx.evalFn(`(() => {
+        const target = document.querySelector("main a[href='/topics/tactics']");
+        if (target && !target.getClientRects().length) target.closest("details")?.querySelector("summary")?.click();
+      })()`);
+      await writerCtx.evalFn('document.querySelector("main a[href=\'/topics/tactics\']")?.click()');
+      assertCond(Boolean(await writerCtx.waitForUrlIncludes("/topics/tactics")) && await writerCtx.waitForText("Tactics"), "Tactics opens the topic page");
+      assertCond(await writerCtx.evalFn('Boolean(document.querySelector("main nav[aria-label=Breadcrumb] a[href=\'/feed\']"))'), "Topic breadcrumb returns to Read rather than the landing page");
+      await writerCtx.saveShot("topic-tablet-light.png");
+      await writerCtx.goto(`${baseUrl}/feed`);
+      await writerCtx.waitForText(title);
+      await writerCtx.saveShot("feed-tablet-light.png");
+      await cdp.call("Emulation.setDeviceMetricsOverride", {
+        width: 1440, height: 900, deviceScaleFactor: 1, mobile: false,
+      }, writerCtx.sessionId);
+      assertCond(await writerCtx.evalFn('document.querySelector(".workspace-modes a[href=\'/feed\']")?.getAttribute("aria-current") === "true"'), "Read is marked current on the desktop Feed");
+      await writerCtx.saveShot("feed-latest-desktop.png");
+      await writerCtx.evalFn('document.querySelector(".workspace-shell a[href=\'/search\']")?.click()');
       assertCond(Boolean(await writerCtx.waitForUrlIncludes("/search")), "Feed opens Search");
       await writerCtx.goto(`${baseUrl}/search?q=${encodeURIComponent(title)}`);
       assertCond(await writerCtx.waitForText(title), "Search finds the published post");
       await writerCtx.evalFn(`Array.from(document.links).find((link) => link.textContent.trim() === ${JSON.stringify(title)})?.click()`);
-      assertCond(await writerCtx.waitForText(body), "Search result opens the article");
+      assertCond(await writerCtx.waitForText(lead), "Search result opens the article");
       if (failures.length) process.exitCode = 1;
       return;
     }
@@ -874,10 +963,12 @@ async function main() {
     await writerCtx.goto(`${baseUrl}/settings/privacy`);
     await writerCtx.waitForText(QA_EMAIL);
 
+    await writerCtx.evalFn(`document.querySelector('a[href="#data-export"]').click()`);
     await writerCtx.clickButtonByText("Export JSON");
     const sawExportDone = await writerCtx.waitForText("Downloaded inkwellio-export-");
     assertCond(sawExportDone, "/settings/privacy Export JSON downloads archive cleanly", sawExportDone);
 
+    await writerCtx.evalFn(`document.querySelector('a[href="#delete-account"]').click()`);
     await writerCtx.setInputValue("#erasure-password", QA_PASSWORD);
     await writerCtx.clickButtonByText("Send confirmation code");
     const sawErasureCodePrompt = await writerCtx.waitForText("Sent deletion confirmation code");

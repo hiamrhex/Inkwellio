@@ -152,7 +152,7 @@ describe("WP6b: Writer Dashboard & Post Studio UI", () => {
     );
     expect(readyHtml).toContain("Pitch Notes");
     expect(readyHtml).toContain("@pitch-notes");
-    expect(readyHtml).not.toContain("workspace-header-new");
+    expect(readyHtml).toMatch(/<header\b[^>]*>[\s\S]*?<button\b[^>]*>New post<\/button>[\s\S]*?<\/header>/);
     expect(readyHtml).not.toContain("New draft");
     expect(readyHtml).toContain("Pressing Traps");
     expect(readyHtml).toContain('href="/studio/post-1"');
@@ -161,10 +161,19 @@ describe("WP6b: Writer Dashboard & Post Studio UI", () => {
     const emptyPostsHtml = renderToStaticMarkup(
       createElement(DashboardClient, {
         publication: { id: "pub-1", slug: "pitch-notes", name: "Pitch Notes" },
-        initialPosts: [],
+        initialPosts: [{
+          id: "post-2",
+          slug: "old-report",
+          title: "Old report",
+          status: "deleted",
+          version: 2,
+          updatedAt: "2026-11-25T10:00:00.000Z",
+          publishedAt: null,
+        }],
       }),
     );
-    expect(emptyPostsHtml).toContain("Create your first post");
+    expect(emptyPostsHtml).toContain("No active posts");
+    expect(emptyPostsHtml).toMatch(/<button\b[^>]*>New post<\/button>/);
   });
 
   it("renders StudioEditor with labeled fields, Write/Preview toggle, topic chips, and lifecycle buttons", () => {

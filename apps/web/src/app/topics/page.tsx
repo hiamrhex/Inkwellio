@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { ReadingPitch } from "@/components/reading-pitch";
 import { ReaderChrome } from "@/components/reader-chrome";
 import { ScoresStrip } from "@/components/scores/scores-strip";
 import { getScoresSnapshot } from "@/modules/scores";
@@ -18,7 +19,7 @@ const PAGE_STYLE: CSSProperties = {
   maxWidth: "56rem", // 896px
   marginInline: "auto",
   paddingInline: "clamp(1rem, 3vw, 1.5rem)",
-  paddingTop: "5.75rem",
+  paddingTop: "var(--reader-top-spacing, 5.75rem)",
   paddingBottom: "3.5rem",
   flex: 1,
 };
@@ -31,7 +32,7 @@ async function TopicsDirectoryView() {
   const scoresPromise = getScoresSnapshot();
 
   try {
-    topics = await withPublicDbTimeout((executor) => listTopics(executor));
+    topics = await withPublicDbTimeout((executor) => listTopics(executor, { includeLatestPublicTitle: true }));
   } catch {
     unavailable = true;
   }
@@ -50,39 +51,71 @@ async function TopicsDirectoryView() {
     );
   }
 
-  const scores = await scoresPromise;
+  const activeTopics = topics.filter((topic) => topic.publishedCount > 0);
+  const quietTopics = topics.filter((topic) => topic.publishedCount === 0);
 
   return (
-    <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
+    <main id="main-content" className="reader-main reading-topics" style={PAGE_STYLE}>
       <header className="topics-header">
-        <h1 className="topics-title">Topics</h1>
-        <p className="topics-subtitle">Curated football writing channels</p>
+        <div>
+          <h1 className="topics-title">Topics</h1>
+          <p className="topics-subtitle">Explore football writing by subject.</p>
+        </div>
+        <ReadingPitch />
       </header>
 
-      <ScoresStrip snapshot={scores} />
-
-      {topics.length === 0 ? (
-        <p className="topics-empty">No topics available yet.</p>
+      {activeTopics.length === 0 ? (
+        <p className="topics-empty">There are no posts organized by topic yet.</p>
       ) : (
-        <ul className="topics-grid">
-          {topics.map((topic) => (
+        <section aria-labelledby="topics-with-posts">
+          <h2 id="topics-with-posts" className="topics-section-title">Sections</h2>
+          <ul className="topics-grid">
+          {activeTopics.map((topic) => (
             <li key={topic.id}>
               <Link
                 href={`/topics/${encodeURIComponent(topic.slug)}`}
                 prefetch={false}
                 className="topic-card"
               >
-                <span className="topic-card-name">{topic.name}</span>
+                <span className="reading-topic-copy">
+                  <span className="topic-card-name">{topic.name}</span>
+                  {topic.latestPublicTitle ? (
+                    <span className="reading-topic-headline">{topic.latestPublicTitle}</span>
+                  ) : null}
+                </span>
                 <span className="topic-card-count">
                   {topic.publishedCount} {topic.publishedCount === 1 ? "post" : "posts"}
                 </span>
               </Link>
             </li>
           ))}
-        </ul>
+          </ul>
+        </section>
       )}
+      {quietTopics.length > 0 ? (
+        <details className="topics-quiet">
+          <summary>Topics without posts ({quietTopics.length})</summary>
+          <ul className="topics-grid">
+            {quietTopics.map((topic) => (
+              <li key={topic.id}>
+                <Link href={`/topics/${encodeURIComponent(topic.slug)}`} prefetch={false} className="topic-card">
+                  <span className="topic-card-name">{topic.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+
+      <Suspense>
+        <DirectoryScores snapshot={scoresPromise} />
+      </Suspense>
     </main>
   );
+}
+
+async function DirectoryScores({ snapshot }: { snapshot: ReturnType<typeof getScoresSnapshot> }) {
+  return <ScoresStrip snapshot={await snapshot} />;
 }
 
 export default function TopicsPage() {
