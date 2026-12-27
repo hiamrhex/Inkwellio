@@ -131,17 +131,23 @@ async function TopicFeedView({
               className="pb-4"
               style={{ borderBottom: "1px solid var(--border-hairline)" }}
             >
-              <Link
-                href={`/@${encodeURIComponent(post.publicationSlug)}/${encodeURIComponent(post.slug)}`}
-                prefetch={false}
-                className={`inline-flex min-h-[44px] items-center text-xl font-medium text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
-              >
-                {post.title}
-              </Link>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-faint)]">
-                <span>@{post.publicationSlug}</span>
-                <span>{post.publishedAt.toISOString().slice(0, 10)}</span>
-              </p>
+              <div className="feed-card-meta">
+                <Link href={`/@${encodeURIComponent(post.publicationSlug)}`} prefetch={false} className={`feed-publication ${FOCUS_RING}`}>
+                  {post.publicationName}
+                </Link>
+                <time className="feed-date" dateTime={post.publishedAt.toISOString()}>
+                  {post.publishedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}
+                </time>
+              </div>
+              <h2 className="feed-card-title">
+                <Link
+                  href={`/@${encodeURIComponent(post.publicationSlug)}/${encodeURIComponent(post.slug)}`}
+                  prefetch={false}
+                  className={`feed-card-link ${FOCUS_RING}`}
+                >
+                  {post.title}
+                </Link>
+              </h2>
             </li>
           ))}
         </ul>

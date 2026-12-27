@@ -61,19 +61,9 @@ These decisions govern the publication page (`/p/[handle]`), the post reading pa
 - **Joined meta strings:** banned. Do not join metadata with `·` (U+00B7) or an em dash (`—`). Render separate elements and use the layout gap.
 - **Appended arrows:** banned. Do not append `→` (or prepend `←`) to a link or button label; use a plain label, or an icon with an accessible name.
 
-## 9. Feed cards as a teamsheet row
+## 9. One reading column for the Feed
 
-On desktop, the Feed pairs a small date marker with an article column, like a teamsheet. On phones, the date moves above the article so the headline and excerpt can use the full width. Both use Newsreader and share a left edge with the byline. Feed and Dashboard interface headings use IBM Plex Sans. The lock badge and comment count keep their existing behavior.
-
-- `.feed-card` — `padding: 18px 22px 16px`; keep `border: 1px solid var(--border-hairline)`, `border-radius: var(--radius-card)`, `background: var(--bg-surface1)`.
-- `.feed-card-row` — `display: grid`, `grid-template-columns: 4rem minmax(0, 1fr)`, `column-gap: 1rem`, `align-items: start`.
-- `.feed-card-marker` — `font-variant-numeric: tabular-nums`, `padding-top: 15px`.
-- `.feed-date` — `display: block`, `font-family: var(--font-mono)`, `font-size: 0.625rem`, `line-height: 1.4`, `color: var(--text-faint)`.
-- `.feed-card-body` — `min-width: 0`.
-- `.feed-card-title` — `margin: 6px 0 0`, `font-family: var(--font-serif)`, `font-size: clamp(1.625rem, 3vw, 2rem)`, `font-weight: 400`, `letter-spacing: -0.02em`, `line-height: 1.12`.
-- `.feed-excerpt` — `margin: 10px 0 0`, `max-width: 64ch`, `font-family: var(--font-serif)`, `font-size: 1rem`, `line-height: 1.62`, `color: var(--text-muted)`.
-- `.feed-publication`, `.feed-lock-action`, `.feed-topic-chip` — `min-height: 44px` so every control in the row keeps the documented touch target.
-- `@media (max-width: 640px)` — use a single article column and a compact Feed header so the first article starts sooner.
+The Feed uses the same single story column on desktop and mobile. One compact toolbar holds the feed views and the settings control. Each story starts with its Newsreader headline and a sans-serif excerpt. The publication, date, and topics sit below in muted text. A hairline separates stories. The lead uses a larger headline and the pitch mark in its footer.
 
 ## 10. Pull-quotes as tactics annotations
 

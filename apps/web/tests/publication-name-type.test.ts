@@ -69,13 +69,13 @@ const DISPLAY = '{ fontFamily: "var(--font-display)"';
 const MONO = "font-mono";
 
 describe("publication name is mono wherever it attributes content", () => {
-  it("feed byline uses the mono face", () => {
+  it("feed byline uses quiet sans-serif metadata", () => {
     const link = elementAt(feed, "feed-publication ${FOCUS_RING}", "Link");
     expect(link, "feed byline link is missing").not.toBe("");
     expect(link).toContain("feed-publication");
     expect(link).toContain("{post.publication.name}");
     expect(cssBlock(css, ".feed-publication"), ".feed-publication rule is missing").toContain(
-      "font-family: var(--font-mono)",
+      "font-family: var(--font-sans)",
     );
   });
 

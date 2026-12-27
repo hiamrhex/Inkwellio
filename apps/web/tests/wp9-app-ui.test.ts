@@ -6,6 +6,7 @@ import { NextRequest } from "next/server";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { hasSessionCookie, isPrefetch, proxy } from "../src/proxy";
+import { WorkspaceAppearance } from "../src/components/workspace-shell";
 import { FeedView } from "../src/components/feed/feed-view";
 import { CommentsSection } from "../src/components/comments/comments-section";
 import { SignUpForm } from "../src/app/sign-up/sign-up-form";
@@ -227,7 +228,9 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(html).toContain("3 comments");
     expect(html).toContain("Feed settings");
     expect(html).not.toContain("Search posts");
-    expect(html).toContain('<h1 class="feed-title">Feed</h1>');
+    expect(html).toContain('<h1 class="sr-only">Feed</h1>');
+    expect(html).toMatch(/class="feed-toolbar">.*role="tablist".*feed-tune-toggle.*<\/header>/);
+    expect(html).not.toContain("feed-card-marker");
   });
 
   it("hides the Follow toggle on the reader's own publication", () => {
@@ -417,4 +420,12 @@ describe("WP9 reading surfaces: classes are styled and controls meet the 44px ta
       );
     }
   });
+});
+
+it("offers all three appearance modes as native radio options", () => {
+  const html = renderToStaticMarkup(createElement(WorkspaceAppearance, { label: "Theme" }));
+  expect(html).toContain("<legend>Theme</legend>");
+  expect(html.match(/type="radio"/g)).toHaveLength(3);
+  expect(html).toMatch(/checked="" value="system"/);
+  expect(html).not.toContain("<select");
 });

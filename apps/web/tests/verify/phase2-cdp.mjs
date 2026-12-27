@@ -574,10 +574,10 @@ async function main() {
         await publicReader.goto(liveHref);
         assertCond(await publicReader.waitForText(lead), "Signed-out mobile reader can read the published article");
         assertCond(await publicReader.evalFn(`(() => {
-          const breadcrumb = document.querySelector(".article-page .publication-breadcrumb");
+          const breadcrumb = document.querySelector(".article-reading-nav");
           const masthead = document.querySelector(".site-header-bar");
           return Boolean(breadcrumb && masthead && breadcrumb.getBoundingClientRect().top >= masthead.getBoundingClientRect().bottom);
-        })()`), "The mobile article breadcrumb clears the site header");
+        })()`), "The mobile article navigation clears the site header");
         await publicReader.saveShot("article-mobile.png");
         await cdp.call("Emulation.setDeviceMetricsOverride", {
           width: 1440, height: 900, deviceScaleFactor: 1, mobile: false,
@@ -587,15 +587,15 @@ async function main() {
         await publicReader.dispose();
       }
       await writerCtx.goto(`${baseUrl}/feed`);
-      await writerCtx.waitForText("Feed settings");
+      await writerCtx.waitForText("Latest");
       await writerCtx.evalFn('Array.from(document.querySelectorAll("[role=tab]")).find((tab) => tab.textContent.trim() === "Latest")?.click()');
       if (!(await writerCtx.waitForText(title))) throw new Error("Latest did not show the published post");
       assertCond(await writerCtx.evalFn('!document.querySelector(".feed-topics")'), "Feed has no duplicated category rail");
-      await writerCtx.clickButtonByText("Feed settings");
+      await writerCtx.evalFn('document.querySelector(".feed-tune-toggle")?.click()');
       assertCond(await writerCtx.evalFn('Boolean(document.querySelector("#feed-tune-panel .feed-current-topic select"))'), "One settings panel contains the topic filter");
       await writerCtx.evalFn('document.querySelector(".feed-tune-close")?.click()');
       const storyLayout = await writerCtx.evalFn(`(() => {
-        const row = document.querySelector(".feed-card-row");
+        const row = document.querySelector(".feed-card");
         const story = row?.querySelector(".feed-card-body");
         const heading = story?.querySelector(".feed-card-title");
         return {
@@ -605,18 +605,18 @@ async function main() {
         };
       })()`);
       assertCond(storyLayout.storyWidth > 0 && storyLayout.storyWidth >= storyLayout.rowWidth - 1 && storyLayout.headingTop < 350, "Mobile Latest gives the lead story a full row near the top", storyLayout);
-      assertCond(await writerCtx.evalFn('Boolean(document.querySelector(".feed-card[data-lead=true]")) && document.querySelector(".workspace-reading-links")?.getBoundingClientRect().height === 0 && document.querySelector(".workspace-feed-search")?.getBoundingClientRect().width >= 44'), "Mobile lead has direct Search and no extra discovery row");
+      assertCond(await writerCtx.evalFn('Boolean(document.querySelector(".feed-card[data-lead=true]")) && !document.querySelector(".workspace-reading-links") && document.querySelector(".workspace-feed-search")?.getBoundingClientRect().width >= 44'), "Mobile lead has direct Search and no extra discovery row");
       await writerCtx.saveShot("feed-latest-mobile.png");
       await writerCtx.evalFn('document.querySelector(".workspace-topbar .workspace-icon-btn")?.click()');
       assertCond(await writerCtx.evalFn(`(() => {
-        const appearance = document.querySelector(".workspace-appearance select");
-        if (!appearance || appearance.options.length !== 3) return false;
-        appearance.value = "light";
-        appearance.dispatchEvent(new Event("change", { bubbles: true }));
+        const choices = document.querySelectorAll("#workspace-sidebar .workspace-theme-picker input");
+        if (choices.length !== 3) return false;
+        const light = [...choices].find((input) => input.value === "light");
+        light?.click();
         return document.documentElement.dataset.theme === "light";
       })()`), "Mobile menu offers System, Light, and Dark and applies Light");
       await writerCtx.evalFn('document.querySelector("#workspace-sidebar a[href=\'/topics\']")?.click()');
-      assertCond(Boolean(await writerCtx.waitForUrlIncludes("/topics")) && await writerCtx.waitForText("Browse football stories by subject."), "Topics opens the signed-in directory");
+      assertCond(Boolean(await writerCtx.waitForUrlIncludes("/topics")) && await writerCtx.waitForText("Explore football writing by subject."), "Topics opens the signed-in directory");
       await cdp.call("Emulation.setDeviceMetricsOverride", {
         width: 785, height: 894, deviceScaleFactor: 1, mobile: false,
       }, writerCtx.sessionId);
@@ -638,7 +638,7 @@ async function main() {
       }, writerCtx.sessionId);
       assertCond(await writerCtx.evalFn('document.querySelector(".workspace-modes a[href=\'/feed\']")?.getAttribute("aria-current") === "true"'), "Read is marked current on the desktop Feed");
       await writerCtx.saveShot("feed-latest-desktop.png");
-      await writerCtx.evalFn('document.querySelector(".workspace-shell a[href=\'/search\']")?.click()');
+      await writerCtx.evalFn('document.querySelector(".workspace-feed-search")?.click()');
       assertCond(Boolean(await writerCtx.waitForUrlIncludes("/search")), "Feed opens Search");
       await writerCtx.goto(`${baseUrl}/search?q=${encodeURIComponent(title)}`);
       assertCond(await writerCtx.waitForText(title), "Search finds the published post");

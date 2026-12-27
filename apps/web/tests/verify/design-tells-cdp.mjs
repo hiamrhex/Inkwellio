@@ -13,8 +13,7 @@
  *   - no metadata row contains U+00B7 (·) or U+2014 (—);
  *   - no link or button label contains U+2192 (→) or U+2190 (←);
  *   - every matching card has a computed 16px border radius;
- *   - on /feed, the date is a fixed 4rem marker left of the body, the date and
- *     publication share the mono face, the title is display-face at >= 26px,
+ *   - on /feed, the date sits in the byline above a title of at least 26px,
  *     the excerpt is reading-face, every feed control is at least 44px, and
  *     the follow, lock and comment-count states stay coherent;
  *   - on the post page, an authored blockquote renders the tactics pull-quote
@@ -299,25 +298,18 @@ function measureScript(route) {
     const feedCard = document.querySelector(".feed-card");
     let feedLayout = null;
     if (feedCard) {
-      const marker = feedCard.querySelector(".feed-card-marker");
+      const byline = feedCard.querySelector(".feed-card-meta");
       const date = feedCard.querySelector(".feed-date");
-      const publication = feedCard.querySelector(".feed-publication");
       const title = feedCard.querySelector(".feed-card-title");
       const excerpt = feedCard.querySelector(".feed-excerpt");
-      const markerRect = marker ? marker.getBoundingClientRect() : null;
-      const titleRect = title ? title.getBoundingClientRect() : null;
+      const dateRect = date?.getBoundingClientRect();
+      const titleRect = title?.getBoundingClientRect();
       feedLayout = {
-        markerWidth: markerRect ? Math.round(markerRect.width) : null,
-        markerLeftOfTitle:
-          markerRect && titleRect ? markerRect.right <= titleRect.left : null,
-        markerAboveTitle:
-          markerRect && titleRect
-            ? markerRect.bottom <= titleRect.top && Math.abs(markerRect.left - titleRect.left) <= 1
-            : null,
+        dateInByline: Boolean(byline?.contains(date)),
+        dateAboveTitle: dateRect && titleRect ? dateRect.bottom <= titleRect.top : null,
         dateFamily: date ? cs(date).fontFamily : null,
         dateSize: date ? parseFloat(cs(date).fontSize) : null,
         dateVariant: date ? cs(date).fontVariantNumeric : null,
-        publicationFamily: publication ? cs(publication).fontFamily : null,
         titleFamily: title ? cs(title).fontFamily : null,
         titleSize: title ? parseFloat(cs(title).fontSize) : null,
         titleLineHeight: title ? parseFloat(cs(title).lineHeight) : null,
@@ -486,8 +478,8 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
     assertCond(Boolean(f), `${prefix}: feed card found`, f);
     if (f) {
       assertCond(
-        viewport.mobile ? f.markerAboveTitle === true : f.markerWidth === 64 && f.markerLeftOfTitle === true,
-        `${prefix}: date sits above the story on mobile and in a 4rem column on desktop`,
+        f.dateInByline && f.dateAboveTitle,
+        `${prefix}: the date sits in the byline above the title`,
         f,
       );
       assertCond(
@@ -496,18 +488,13 @@ async function runCase(cdp, base, cookie, route, viewport, theme) {
         f.dateVariant,
       );
       assertCond(
-        f.dateFamily === f.publicationFamily,
-        `${prefix}: date and publication share the mono face`,
-        { date: f.dateFamily, publication: f.publicationFamily },
-      );
-      assertCond(
         f.titleFamily !== f.dateFamily,
         `${prefix}: title is distinct from metadata`,
         { title: f.titleFamily, date: f.dateFamily },
       );
       assertCond(
-        f.excerptFamily === f.titleFamily,
-        `${prefix}: headline and excerpt share the reading face`,
+        f.excerptFamily !== f.titleFamily,
+        `${prefix}: headline and excerpt use distinct faces`,
         { excerpt: f.excerptFamily, title: f.titleFamily },
       );
       assertCond(

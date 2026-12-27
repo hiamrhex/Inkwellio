@@ -38,7 +38,6 @@ const search = source("../src/app/search/page.tsx");
 const topics = source("../src/app/topics/[slug]/page.tsx");
 
 const CARD_SELECTORS = [
-  ".feed-card",
   ".feed-empty",
   ".post-gate-card",
   ".spotlight-card",

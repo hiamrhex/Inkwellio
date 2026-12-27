@@ -178,3 +178,13 @@ describe("WP4 / A9: Bounded DB timeouts and clean unavailability on read path", 
     expect(postPage).toContain("prefetch={false}");
   });
 });
+
+describe("primary reading navigation", () => {
+  it("preloads the Topics destination from the guest and signed-in navigation", () => {
+    const components = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/components");
+    for (const shell of ["site-shell.tsx", "workspace-shell.tsx"]) {
+      const source = fs.readFileSync(path.join(components, shell), "utf8");
+      expect(source).toMatch(/href=\{item\.href\}\s+prefetch=\{item\.href === "\/topics" \? true : undefined\}/);
+    }
+  });
+});

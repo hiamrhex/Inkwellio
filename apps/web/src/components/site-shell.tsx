@@ -71,6 +71,7 @@ export function SiteHeader({ isHome = false, minimalHeader = false, activePath }
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        prefetch={item.href === "/topics" ? true : undefined}
                         data-active={isActive ? "true" : undefined}
                         aria-current={isActive ? "page" : undefined}
                       >

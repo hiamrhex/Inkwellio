@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { ReadingPitch } from "@/components/reading-pitch";
 import {
@@ -72,14 +72,16 @@ export function FeedView({
   useEffect(() => {
     if (!tuneOpen) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setTuneOpen(false);
-        tuneToggleRef.current?.focus();
-      }
+      if (event.key === "Escape") closeSettings();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [tuneOpen]);
+
+  function closeSettings(): void {
+    setTuneOpen(false);
+    tuneToggleRef.current?.focus();
+  }
 
   const selectedTopics = useMemo(
     () => new Set(draftTopics),
@@ -243,112 +245,120 @@ export function FeedView({
     }
   }
 
+  function moveTabFocus(event: ReactKeyboardEvent<HTMLDivElement>): void {
+    const buttons = [...event.currentTarget.querySelectorAll("button")];
+    const current = buttons.findIndex((button) => button === event.target);
+    if (current < 0) return;
+
+    const positions: Record<string, number> = {
+      ArrowLeft: (current + buttons.length - 1) % buttons.length,
+      ArrowRight: (current + 1) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    };
+    const next = buttons[positions[event.key] ?? -1];
+    if (!next) return;
+
+    event.preventDefault();
+    next.focus();
+  }
+
   const isEmpty = posts.length === 0 && !loading;
   const emptyFollowing = tab === "following" && isEmpty;
   const emptyGeneral = isEmpty && !emptyFollowing;
 
   return (
     <main id="main-content" className="feed-main reading-feed">
-      <header className="feed-header">
-        <div>
-          <h1 className="feed-title">Feed</h1>
+      <h1 className="sr-only">Feed</h1>
+      <header className="feed-toolbar">
+        <div className="feed-tabs" role="tablist" aria-label="Feed views" onKeyDown={moveTabFocus}>
+          {FEED_TABS.map((item) => (
+            <button
+              key={item.key}
+              id={`feed-tab-${item.key}`}
+              type="button"
+              role="tab"
+              aria-controls="feed-stories"
+              aria-selected={tab === item.key}
+              tabIndex={tab === item.key ? 0 : -1}
+              className="feed-tab"
+              data-active={tab === item.key ? "true" : undefined}
+              data-view={item.key}
+              onClick={() => selectTab(item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-        <div className="feed-header-actions">
-          <button
-            ref={tuneToggleRef}
-            type="button"
-            className="feed-tune-toggle"
-            aria-expanded={tuneOpen}
-            aria-controls="feed-tune-panel"
-            onClick={() => setTuneOpen((open) => !open)}
-          >
-            Feed settings{topic !== "" ? " (1)" : ""}
-          </button>
-        </div>
+        <button
+          ref={tuneToggleRef}
+          type="button"
+          className="feed-tune-toggle"
+          aria-expanded={tuneOpen}
+          aria-controls={tuneOpen ? "feed-tune-panel" : undefined}
+          title="Feed settings"
+          onClick={() => setTuneOpen((open) => !open)}
+        >
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+            <path d="M3 6h4m4 0h6M3 14h8m4 0h2M7 3.5v5m8 3v5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <span className="sr-only">Feed settings{topic !== "" ? " (topic filter active)" : ""}</span>
+          {topic !== "" ? <span className="feed-filter-active" aria-hidden="true" /> : null}
+        </button>
       </header>
 
-      <div className="feed-tabs" role="tablist" aria-label="Feed views">
-        {FEED_TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.key}
-            className="feed-tab"
-            data-active={tab === item.key ? "true" : undefined}
-            data-view={item.key}
-            onClick={() => selectTab(item.key)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {error !== null ? (
-        <p className="feed-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {loading ? (
-        <p className="feed-status" aria-live="polite">
-          Loading…
-        </p>
-      ) : null}
-
-      {emptyFollowing ? (
-        <div className="feed-empty">
-          <p className="feed-empty-title">Nothing here yet</p>
-          <p className="feed-empty-copy">
-            Follow a publication to see its posts, including followers-only work,
-            in this tab.
+      <div id="feed-stories" role="tabpanel" aria-labelledby={`feed-tab-${tab}`}>
+        {error !== null ? (
+          <p className="feed-error" role="alert">
+            {error}
           </p>
-          <Link href="/topics" className={`feed-empty-link ${FOCUS_RING}`}>
-            Browse topics
-          </Link>
-        </div>
-      ) : null}
+        ) : null}
 
-      {emptyGeneral ? (
-        <div className="feed-empty">
-          <p className="feed-empty-title">
-            {tab === "for_you" ? "Your feed is quiet" : "No posts yet"}
+        {loading ? (
+          <p className={posts.length > 0 ? "sr-only" : "feed-status"} aria-live="polite">
+            Loading…
           </p>
-          <p className="feed-empty-copy">
-            {tab === "for_you"
-              ? "Follow a publication or pick a few topics in Feed settings to shape this view."
-              : "Nothing has been published yet. Check back soon, or browse topics to find writers."}
-          </p>
-          <Link href="/topics" className={`feed-empty-link ${FOCUS_RING}`}>
-            Browse topics
-          </Link>
-        </div>
-      ) : null}
+        ) : null}
 
-      <ul className="feed-list" aria-busy={loading}>
-        {posts.map((post, index) => {
-          const isOwnPublication =
-            ownPublicationSlug !== null &&
-            post.publication.slug === ownPublicationSlug;
-          const following =
-            followState[post.publication.slug] ?? post.publication.isFollowing;
-          const followPending = pendingFollow[post.publication.slug] === true;
-          return (
-            <li key={post.id} className="feed-card" data-lead={index === 0 && !post.locked ? "true" : undefined}>
-              {index === 0 && !post.locked ? (
-                <div className="feed-lead-heading">
-                  <span>Lead story</span>
-                  <ReadingPitch key={tab + ":" + topic} />
-                </div>
-              ) : null}
-              {index === 1 ? <p className="feed-more-heading">More stories</p> : null}
-              <div className="feed-card-row">
-                <div className="feed-card-marker">
-                  <time className="feed-date" dateTime={post.publishedAt}>
-                    {dateLabel(post.publishedAt)}
-                  </time>
-                </div>
+        {emptyFollowing ? (
+          <div className="feed-empty">
+            <p className="feed-empty-title">Nothing here yet</p>
+            <p className="feed-empty-copy">
+              Follow a publication to see its posts, including followers-only work,
+              in this tab.
+            </p>
+            <Link href="/topics" className={`feed-empty-link ${FOCUS_RING}`}>
+              Browse topics
+            </Link>
+          </div>
+        ) : null}
 
+        {emptyGeneral ? (
+          <div className="feed-empty">
+            <p className="feed-empty-title">
+              {tab === "for_you" ? "Your feed is quiet" : "No posts yet"}
+            </p>
+            <p className="feed-empty-copy">
+              {tab === "for_you"
+                ? "Follow a publication or pick a few topics in Feed settings to shape this view."
+                : "Nothing has been published yet. Check back soon, or browse topics to find writers."}
+            </p>
+            <Link href="/topics" className={`feed-empty-link ${FOCUS_RING}`}>
+              Browse topics
+            </Link>
+          </div>
+        ) : null}
+
+        <ul className="feed-list" aria-busy={loading}>
+          {posts.map((post, index) => {
+            const isOwnPublication =
+              ownPublicationSlug !== null &&
+              post.publication.slug === ownPublicationSlug;
+            const following =
+              followState[post.publication.slug] ?? post.publication.isFollowing;
+            const followPending = pendingFollow[post.publication.slug] === true;
+            return (
+              <li key={post.id} className="feed-card" data-lead={index === 0 && !post.locked ? "true" : undefined}>
                 <div className="feed-card-body">
                   <div className="feed-card-meta">
                     <Link
@@ -357,7 +367,9 @@ export function FeedView({
                     >
                       {post.publication.name}
                     </Link>
-                    <span className="feed-handle">@{post.publication.slug}</span>
+                    <time className="feed-date" dateTime={post.publishedAt}>
+                      {dateLabel(post.publishedAt)}
+                    </time>
 
                     {isOwnPublication ? null : (
                       <button
@@ -382,7 +394,7 @@ export function FeedView({
                     </Link>
                   </h2>
 
-                  <p className="feed-excerpt">{post.excerpt}</p>
+                  {post.excerpt ? <p className="feed-excerpt">{post.excerpt}</p> : null}
 
                   {post.locked ? (
                     <p className="feed-lock">
@@ -398,46 +410,49 @@ export function FeedView({
                     </p>
                   ) : null}
 
-                  <div className="feed-card-footer">
-                    {post.topics.length > 0 ? (
-                      <ul className="feed-topic-chips" aria-label="Topics">
-                        {post.topics.map((item) => (
-                          <li key={item.slug}>
-                            <Link
-                              href={`/topics/${encodeURIComponent(item.slug)}`}
-                              className={`feed-topic-chip ${FOCUS_RING}`}
-                            >
-                              {item.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <span />
-                    )}
-                    <span className="feed-comments">
-                      {post.commentCount} {post.commentCount === 1 ? "comment" : "comments"}
-                    </span>
-                  </div>
+                  {post.topics.length > 0 || post.commentCount > 0 || (index === 0 && !post.locked) ? (
+                    <div className="feed-card-footer">
+                      {post.topics.length > 0 ? (
+                        <ul className="feed-topic-chips" aria-label="Topics">
+                          {post.topics.map((item) => (
+                              <li key={item.slug}>
+                                <Link
+                                  href={`/topics/${encodeURIComponent(item.slug)}`}
+                                  className={`feed-topic-chip ${FOCUS_RING}`}
+                                >
+                                  {item.name}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        {post.commentCount > 0 ? (
+                          <span className="feed-comments">
+                            {post.commentCount} {post.commentCount === 1 ? "comment" : "comments"}
+                          </span>
+                        ) : null}
+                        {index === 0 && !post.locked ? <ReadingPitch key={tab + ":" + topic} /> : null}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            );
+          })}
+        </ul>
 
-      {nextCursor !== null ? (
-        <div className="feed-more">
-          <button
-            type="button"
-            className="feed-more-button"
-            onClick={() => void loadMore()}
-            disabled={loadingMore}
-          >
-            {loadingMore ? "Loading…" : "Load more"}
-          </button>
-        </div>
-      ) : null}
+        {nextCursor !== null ? (
+          <div className="feed-more">
+            <button
+              type="button"
+              className="feed-more-button"
+              onClick={() => void loadMore()}
+              disabled={loadingMore}
+            >
+              {loadingMore ? "Loading…" : "Load more"}
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       {tuneOpen ? (
         <>
@@ -445,7 +460,7 @@ export function FeedView({
             type="button"
             className="feed-tune-scrim"
             aria-label="Close feed settings"
-            onClick={() => setTuneOpen(false)}
+            onClick={closeSettings}
           />
           <aside
             id="feed-tune-panel"
@@ -458,7 +473,7 @@ export function FeedView({
                 type="button"
                 className="feed-tune-close"
                 aria-label="Close feed settings"
-                onClick={() => setTuneOpen(false)}
+                onClick={closeSettings}
               >
                 ×
               </button>

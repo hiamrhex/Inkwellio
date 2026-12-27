@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { InkwellioLogo, SquircleClipDef } from "@inkwellio/ui";
@@ -32,61 +32,90 @@ const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
 
 const THEME_KEY = "inkwellio-theme";
+const APPEARANCE_CHANGE = "inkwellio-appearance-change";
+const APPEARANCE_MODES = [
+  { value: "system", label: "System", icon: "M3 4h14v10H3zM7 17h6M10 14v3" },
+  { value: "light", label: "Light", icon: "M10 2v1.5m0 13V18M2 10h1.5m13 0H18M4.3 4.3l1 1m9.4 9.4 1 1m0-11.4-1 1m-9.4 9.4-1 1M14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" },
+  { value: "dark", label: "Dark", icon: "M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z" },
+] as const;
 
-function applyAppearance(mode: string) {
+type AppearanceMode = (typeof APPEARANCE_MODES)[number]["value"];
+let memoryAppearance: AppearanceMode = "system";
+
+function readAppearance(): AppearanceMode {
+  try {
+    const saved = window.localStorage.getItem(THEME_KEY);
+    return saved === "light" || saved === "dark" ? saved : "system";
+  } catch {
+    return memoryAppearance;
+  }
+}
+
+function applyAppearance(mode: AppearanceMode) {
   const resolved = mode === "system"
     ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
     : mode;
   document.documentElement.setAttribute("data-theme", resolved);
 }
 
+function subscribeAppearance(onChange: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === THEME_KEY || event.key === null) {
+      applyAppearance(readAppearance());
+      onChange();
+    }
+  }
+
+  window.addEventListener(APPEARANCE_CHANGE, onChange);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(APPEARANCE_CHANGE, onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
 export function WorkspaceAppearance({ label = "Appearance" }: { readonly label?: string }) {
-  const control = useRef<HTMLSelectElement>(null);
+  const name = useId();
+  const mode = useSyncExternalStore(subscribeAppearance, readAppearance, (): AppearanceMode => "system");
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const input = control.current;
-    if (!input) return;
-    const sync = () => {
-      try {
-        const saved = window.localStorage.getItem(THEME_KEY);
-        input.value = saved === "light" || saved === "dark" ? saved : "system";
-      } catch {
-        input.value = "system";
-      }
-    };
-    sync();
-    window.addEventListener("inkwellio-appearance-change", sync);
     const followSystem = () => {
-      if (input.value === "system") applyAppearance("system");
+      if (readAppearance() === "system") applyAppearance("system");
     };
     media.addEventListener("change", followSystem);
-    return () => {
-      media.removeEventListener("change", followSystem);
-      window.removeEventListener("inkwellio-appearance-change", sync);
-    };
+    return () => media.removeEventListener("change", followSystem);
   }, []);
 
   return (
-    <label className="workspace-appearance">
-      {label}
-      <select
-        ref={control}
-        defaultValue="system"
-        onChange={(event) => {
-          const mode = event.currentTarget.value;
-          applyAppearance(mode);
-          try {
-            window.localStorage.setItem(THEME_KEY, mode);
-            window.dispatchEvent(new Event("inkwellio-appearance-change"));
-          } catch {}
-        }}
-      >
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
-    </label>
+    <fieldset className="workspace-theme-picker">
+      <legend>{label}</legend>
+      <div className="workspace-theme-options">
+        {APPEARANCE_MODES.map((option) => (
+          <label key={option.value} className="workspace-theme-option">
+            <input
+              className="sr-only"
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={mode === option.value}
+              onChange={() => {
+                memoryAppearance = option.value;
+                applyAppearance(option.value);
+                try { window.localStorage.setItem(THEME_KEY, option.value); } catch {}
+                window.dispatchEvent(new Event(APPEARANCE_CHANGE));
+              }}
+            />
+            <span>
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+                <path d={option.icon} stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {option.label}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -282,6 +311,7 @@ export function WorkspaceShell({
                     <li key={item.href}>
                       <Link
                         href={item.href}
+                        prefetch={item.href === "/topics" ? true : undefined}
                         className="workspace-nav-link"
                         data-active={isActive ? "true" : undefined}
                         aria-current={isActive ? "page" : undefined}
@@ -368,10 +398,10 @@ export function WorkspaceShell({
           ) : null}
 
           <div className="workspace-canvas">
-            {!writingActive ? (
+            {!writingActive && activePath !== "/feed" ? (
               <nav className="workspace-reading-links" aria-label="Read">
                 {READING_NAV.map(({ href, label }) => (
-                  <Link key={href} href={href} aria-current={activePath === href ? "page" : undefined}>
+                  <Link key={href} href={href} prefetch={href === "/topics" ? true : undefined} aria-current={activePath === href ? "page" : undefined}>
                     {label}
                   </Link>
                 ))}

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { ReadingPitch } from "@/components/reading-pitch";
 import { ReaderChrome } from "@/components/reader-chrome";
 import { ScoresStrip } from "@/components/scores/scores-strip";
@@ -24,20 +25,16 @@ const PAGE_STYLE: CSSProperties = {
   flex: 1,
 };
 
-async function TopicsDirectoryView() {
-  let topics: Awaited<ReturnType<typeof listTopics>> = [];
-  let unavailable = false;
-  // Overlap the provider request with the directory query; a slow provider
-  // must not add its latency to the topics list.
+function loadDirectory() {
+  return withPublicDbTimeout((executor) => listTopics(executor, { includeLatestPublicTitle: true }))
+    .catch(() => null);
+}
+
+async function TopicsDirectoryView({ directory }: { directory: ReturnType<typeof loadDirectory> }) {
   const scoresPromise = getScoresSnapshot();
+  const topics = await directory;
 
-  try {
-    topics = await withPublicDbTimeout((executor) => listTopics(executor, { includeLatestPublicTitle: true }));
-  } catch {
-    unavailable = true;
-  }
-
-  if (unavailable) {
+  if (topics === null) {
     return (
       <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
         <header className="topics-header">
@@ -127,17 +124,26 @@ export default function TopicsPage() {
         </main>
       }
     >
-      <ReaderChrome activePath="/topics">
-        <Suspense
-          fallback={
-            <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
-              <p className="topics-empty">Loading topics...</p>
-            </main>
-          }
-        >
-          <TopicsDirectoryView />
-        </Suspense>
-      </ReaderChrome>
+      <TopicsScreen />
     </Suspense>
+  );
+}
+
+async function TopicsScreen() {
+  await connection();
+  // The public directory and the reader session can load independently.
+  const directory = loadDirectory();
+  return (
+    <ReaderChrome activePath="/topics">
+      <Suspense
+        fallback={
+          <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
+            <p className="topics-empty">Loading topics...</p>
+          </main>
+        }
+      >
+        <TopicsDirectoryView directory={directory} />
+      </Suspense>
+    </ReaderChrome>
   );
 }
