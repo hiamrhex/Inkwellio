@@ -61,6 +61,20 @@ describe("public discovery layout regression guard", () => {
     expect(topics).toContain('href={`/topics/${encodeURIComponent(topic.slug)}`}');
   });
 
+  it("renders search results as reading cards with publication attribution and a readable date", () => {
+    expect(search).toContain("publicationName");
+    expect(search).toContain('className="feed-card-meta"');
+    expect(search).toContain("feed-publication");
+    expect(search).toContain('className="feed-date"');
+    expect(search).toContain('className="feed-card-title"');
+    expect(search).toContain("feed-card-link");
+    expect(search).toContain('className="feed-excerpt"');
+    expect(search).toContain("<time");
+    expect(search).toContain("dateLabel(item.publishedAt)");
+    expect(search).not.toContain("@{item.publicationSlug}");
+    expect(search).not.toContain("toISOString().slice(0, 10)");
+  });
+
   it("applies the same full-width container and navigation to sibling pages", () => {
     for (const [name, text] of [
       ["/topics/[slug]", topicDetail],

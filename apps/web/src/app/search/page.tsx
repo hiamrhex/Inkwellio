@@ -27,6 +27,14 @@ const PAGE_STYLE: CSSProperties = {
 const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
 
+function dateLabel(value: Date): string {
+  return Number.isNaN(value.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+      }).format(value);
+}
+
 async function Breadcrumb() {
   const session = await resolveStudioSession(await headers());
   return (
@@ -163,18 +171,28 @@ async function SearchResultsView({
                 className="pb-4"
                 style={{ borderBottom: "1px solid var(--border-hairline)" }}
               >
-                <Link
-                  href={`/@${encodeURIComponent(item.publicationSlug)}/${encodeURIComponent(item.slug)}`}
-                  prefetch={false}
-                  className={`inline-flex min-h-[44px] items-center text-xl font-medium text-[var(--text-primary)] hover:underline ${FOCUS_RING}`}
-                >
-                  {item.title}
-                </Link>
-                <p className="mt-1 text-sm text-[var(--text-muted)]">{item.excerpt}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-faint)]">
-                  <span>@{item.publicationSlug}</span>
-                  <span>{item.publishedAt.toISOString().slice(0, 10)}</span>
-                </p>
+                <div className="feed-card-meta">
+                  <Link
+                    href={`/@${encodeURIComponent(item.publicationSlug)}`}
+                    prefetch={false}
+                    className={`feed-publication ${FOCUS_RING}`}
+                  >
+                    {item.publicationName}
+                  </Link>
+                  <time className="feed-date" dateTime={item.publishedAt.toISOString()}>
+                    {dateLabel(item.publishedAt)}
+                  </time>
+                </div>
+                <h2 className="feed-card-title">
+                  <Link
+                    href={`/@${encodeURIComponent(item.publicationSlug)}/${encodeURIComponent(item.slug)}`}
+                    prefetch={false}
+                    className={`feed-card-link ${FOCUS_RING}`}
+                  >
+                    {item.title}
+                  </Link>
+                </h2>
+                <p className="feed-excerpt">{item.excerpt}</p>
               </li>
             ))}
           </ul>
