@@ -83,3 +83,23 @@ describe("single-column feed", () => {
     );
   });
 });
+
+describe("feed settings dialog", () => {
+  it("announces the settings panel as a modal dialog and cycles focus inside it", () => {
+    expect(feed).toContain('role="dialog"');
+    expect(feed).toContain('aria-modal="true"');
+    expect(feed).toContain('aria-labelledby="feed-tune-title"');
+    expect(feed).toContain('id="feed-tune-title"');
+    expect(feed).toContain("tunePanelRef");
+    expect(feed).toContain("tuneCloseRef.current?.focus()");
+    expect(feed).toContain('event.key !== "Tab"');
+    expect(feed).toContain("event.preventDefault()");
+  });
+
+  it("reopens with the saved choices so cancelled edits do not linger", () => {
+    expect(feed).toContain("function openSettings(): void");
+    expect(feed).toContain("setDraftTopics(savedPreferences.topicSlugs)");
+    expect(feed).toContain("setDraftTab(savedPreferences.defaultTab)");
+    expect(feed).toContain("tuneOpen ? closeSettings() : openSettings()");
+  });
+});

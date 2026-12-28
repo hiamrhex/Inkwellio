@@ -68,15 +68,54 @@ export function FeedView({
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const tuneToggleRef = useRef<HTMLButtonElement>(null);
+  const tunePanelRef = useRef<HTMLElement>(null);
+  const tuneCloseRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!tuneOpen) return undefined;
+    tuneCloseRef.current?.focus();
+
+    const panel = tunePanelRef.current;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeSettings();
+      if (event.key === "Escape") {
+        closeSettings();
+        return;
+      }
+      if (event.key !== "Tab" || panel === null) return;
+
+      const focusable = [
+        ...panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || !panel.contains(document.activeElement))
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [tuneOpen]);
+
+  function openSettings(): void {
+    setDraftTopics(savedPreferences.topicSlugs);
+    setDraftTab(savedPreferences.defaultTab);
+    setSavedNotice(false);
+    setTuneOpen(true);
+  }
 
   function closeSettings(): void {
     setTuneOpen(false);
@@ -297,7 +336,7 @@ export function FeedView({
           aria-expanded={tuneOpen}
           aria-controls={tuneOpen ? "feed-tune-panel" : undefined}
           title="Feed settings"
-          onClick={() => setTuneOpen((open) => !open)}
+          onClick={() => (tuneOpen ? closeSettings() : openSettings())}
         >
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
             <path d="M3 6h4m4 0h6M3 14h8m4 0h2M7 3.5v5m8 3v5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -463,13 +502,17 @@ export function FeedView({
             onClick={closeSettings}
           />
           <aside
+            ref={tunePanelRef}
             id="feed-tune-panel"
             className="feed-tune-panel"
-            aria-label="Tune your feed"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="feed-tune-title"
           >
             <div className="feed-tune-head">
-              <h2 className="feed-tune-title">Tune your feed</h2>
+              <h2 id="feed-tune-title" className="feed-tune-title">Tune your feed</h2>
               <button
+                ref={tuneCloseRef}
                 type="button"
                 className="feed-tune-close"
                 aria-label="Close feed settings"
