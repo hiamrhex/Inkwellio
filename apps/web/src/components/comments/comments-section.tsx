@@ -8,7 +8,12 @@ const COMMENT_MAX = 2000;
 const COUNTER_THRESHOLD = 1800;
 
 function dateLabel(value: string): string {
-  return value.slice(0, 10);
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value.slice(0, 10)
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+      }).format(date);
 }
 
 interface CommentsSectionProps {
@@ -125,7 +130,8 @@ export function CommentsSection({
                       <button
                         type="button"
                         className="comment-delete"
-                        disabled={deletingId === comment.id}
+                        disabled={deletingId !== null}
+                        aria-busy={deletingId === comment.id ? true : undefined}
                         onClick={() => void remove(comment.id)}
                       >
                         {deletingId === comment.id ? "Deleting…" : "Delete"}

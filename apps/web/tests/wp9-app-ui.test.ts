@@ -302,6 +302,18 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain('maxLength="2000"');
     expect(html).toContain("Discussion");
+    expect(html).toContain("2 Nov 2026");
+    expect(html).not.toContain(">2026-11-02<");
+  });
+
+  it("locks every delete action while one comment deletion is in flight", () => {
+    const src = readFileSync(
+      path.join(root, "apps/web/src/components/comments/comments-section.tsx"),
+      "utf8",
+    );
+    expect(src).toContain("disabled={deletingId !== null}");
+    expect(src).toContain("aria-busy={deletingId === comment.id ? true : undefined}");
+    expect(src).not.toContain("disabled={deletingId === comment.id}");
   });
 
   it("shows the sign-in prompt for guests and hides the composer", () => {
