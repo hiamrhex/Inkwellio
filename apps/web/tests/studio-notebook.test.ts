@@ -163,6 +163,19 @@ describe("chrome gives way to the writing surface", () => {
   });
 });
 
+describe("the settings drawer is a keyboard-safe dialog", () => {
+  it("announces the drawer as a modal dialog and traps Tab inside it", () => {
+    expect(publishedHtml).toContain('role="dialog"');
+    expect(publishedHtml).toContain('aria-modal="true"');
+    expect(publishedHtml).toContain('aria-labelledby="studio-settings-title"');
+    expect(publishedHtml).toContain('id="studio-settings-title"');
+    expect(editor).toContain("drawerRef");
+    expect(editor).toContain('event.key !== "Tab"');
+    expect(editor).toContain("event.preventDefault()");
+    expect(editor).toContain("event.shiftKey");
+  });
+});
+
 describe("behaviour is untouched", () => {
   it("keeps the debounce, autosave, Ctrl+S and drawer wiring", () => {
     expect(editor).toContain("1_500");

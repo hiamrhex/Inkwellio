@@ -121,6 +121,7 @@ export function StudioEditor({
   const saveShortcutRef = useRef<() => void>(() => {});
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const settingsCloseRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (initialCuratedTopics.length > 0) return;
@@ -146,10 +147,37 @@ export function StudioEditor({
   useEffect(() => {
     if (!settingsOpen) return undefined;
     settingsCloseRef.current?.focus();
+
+    const drawer = drawerRef.current;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setSettingsOpen(false);
         settingsTriggerRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab" || drawer === null) return;
+
+      const focusable = [
+        ...drawer.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || !drawer.contains(document.activeElement))
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -810,14 +838,17 @@ export function StudioEditor({
       ) : null}
 
       <aside
+        ref={drawerRef}
         id="studio-settings-drawer"
         className="studio-drawer"
         data-open={settingsOpen ? "true" : "false"}
-        aria-label="Post settings"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="studio-settings-title"
         aria-hidden={!settingsOpen}
       >
         <div className="studio-drawer-head">
-          <h2 className="studio-drawer-title">Post settings</h2>
+          <h2 id="studio-settings-title" className="studio-drawer-title">Post settings</h2>
           <button
             ref={settingsCloseRef}
             type="button"
