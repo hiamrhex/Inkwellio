@@ -162,6 +162,23 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(shellSrc).toContain('event.key === "Escape"');
   });
 
+  it("traps focus inside the mobile drawer and restores it to the menu button", () => {
+    const shellSrc = fs.readFileSync(
+      path.join(root, "apps/web/src/components/workspace-shell.tsx"),
+      "utf8",
+    );
+    expect(shellSrc).toContain("const sidebarRef = useRef<HTMLElement>(null);");
+    expect(shellSrc).toContain("ref={sidebarRef}");
+    expect(shellSrc).toContain('role={drawerOpen ? "dialog" : undefined}');
+    expect(shellSrc).toContain("aria-modal={drawerOpen ? true : undefined}");
+    expect(shellSrc).toContain('event.key !== "Tab"');
+    expect(shellSrc).toContain("event.shiftKey");
+    expect(shellSrc).toContain("drawerToggleRef.current?.focus()");
+    expect(shellSrc).toContain(
+      'sidebar?.querySelector<HTMLElement>(\'[aria-current="page"]\')',
+    );
+  });
+
   it("renders the reader shell with Topics / Search active state and no marketing anchors", () => {
     const readerHtml = renderToStaticMarkup(
       createElement(

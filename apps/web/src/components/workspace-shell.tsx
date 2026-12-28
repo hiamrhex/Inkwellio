@@ -142,6 +142,7 @@ export function WorkspaceShell({
   const [signingOut, setSigningOut] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const drawerToggleRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,10 +159,41 @@ export function WorkspaceShell({
 
   useEffect(() => {
     if (!drawerOpen) return undefined;
+    const sidebar = sidebarRef.current;
+    const initialTarget =
+      sidebar?.querySelector<HTMLElement>('[aria-current="page"]') ??
+      sidebar?.querySelector<HTMLElement>('a[href], button:not([disabled])');
+    initialTarget?.focus();
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setDrawerOpen(false);
         drawerToggleRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab" || sidebar === null) return;
+
+      const focusable = [
+        ...sidebar.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ].filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (
+        event.shiftKey &&
+        (document.activeElement === first || !sidebar.contains(document.activeElement))
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -276,9 +308,12 @@ export function WorkspaceShell({
 
         <div className="workspace-shell-body">
           <aside
+            ref={sidebarRef}
             id="workspace-sidebar"
             className="workspace-sidebar"
             data-open={drawerOpen ? "true" : "false"}
+            role={drawerOpen ? "dialog" : undefined}
+            aria-modal={drawerOpen ? true : undefined}
             aria-label="App"
           >
             <div className="workspace-sidebar-head">
@@ -393,7 +428,10 @@ export function WorkspaceShell({
               type="button"
               className="workspace-drawer-scrim"
               aria-label="Close app menu"
-              onClick={closeDrawer}
+              onClick={() => {
+                setDrawerOpen(false);
+                drawerToggleRef.current?.focus();
+              }}
             />
           ) : null}
 
