@@ -127,6 +127,13 @@ describe("post list is hairline-separated, not boxed", () => {
     const title = cssBlock(css, ".publication-post-title");
     expect(title).toContain("min-height: 44px");
   });
+
+  it("renders each post date as a readable UTC date, never a raw ISO slice", () => {
+    expect(page).not.toContain("publishedAt.toISOString().slice(0, 10)");
+    expect(page).toContain("Intl.DateTimeFormat");
+    expect(page).toContain('timeZone: "UTC"');
+    expect(page).toContain("dateLabel(item.publishedAt)");
+  });
 });
 
 /**

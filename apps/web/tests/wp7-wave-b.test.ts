@@ -294,6 +294,8 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(draftHtml).toContain(">(0)<");
     expect(draftHtml).toContain("Followers only");
     expect(draftHtml).toContain("Move to trash");
+    expect(draftHtml).toContain("27 Nov 2026");
+    expect(draftHtml).not.toContain(">2026-11-27<");
 
     const publishedHtml = renderToStaticMarkup(
       createElement(DashboardClient, {
@@ -315,6 +317,8 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(publishedHtml).toContain("Copy link");
     expect(publishedHtml).toContain(">Unpublish<");
     expect(publishedHtml).toContain('href="/p/pitch-notes/pressing-traps"');
+    expect(publishedHtml).toContain("27 Nov 2026");
+    expect(publishedHtml).not.toContain(">2026-11-27<");
   });
 
   it("protected routes redirect anonymous users to /sign-in?next=...", () => {

@@ -31,6 +31,14 @@ const WORKSPACE_PAGE_STYLE: CSSProperties = {
 const FOCUS_RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]";
 
+function dateLabel(value: Date): string {
+  return Number.isNaN(value.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+      }).format(value);
+}
+
 function PublicationBreadcrumb({ handle }: { handle: string }) {
   return (
     <nav aria-label="Breadcrumb" className="publication-breadcrumb">
@@ -115,7 +123,7 @@ async function PublicationFeedView({
                 dateTime={item.publishedAt.toISOString()}
                 className="publication-post-date"
               >
-                {item.publishedAt.toISOString().slice(0, 10)}
+                {dateLabel(item.publishedAt)}
               </time>
               <div className="publication-post-main">
                 <Link

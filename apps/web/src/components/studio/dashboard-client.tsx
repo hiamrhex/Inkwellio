@@ -47,6 +47,15 @@ const HEADING_BY_TAB: Record<FilterTab, string> = {
   deleted: "Trash",
 };
 
+function dateLabel(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value.slice(0, 10)
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+      }).format(date);
+}
+
 export function DashboardClient({
   publication: initialPublication,
   initialPosts,
@@ -649,7 +658,7 @@ export function DashboardClient({
                     const visibility = post.visibility ?? "public";
                     const displayTitle =
                       post.title.trim() !== "" ? post.title : "Untitled draft";
-                    const dateStamp = (post.publishedAt ?? post.updatedAt).slice(0, 10);
+                    const dateStamp = dateLabel(post.publishedAt ?? post.updatedAt);
                     const publicPath = `/p/${encodeURIComponent(publication.slug)}/${encodeURIComponent(post.slug)}`;
 
                     return (
