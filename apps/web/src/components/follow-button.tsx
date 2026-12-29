@@ -101,17 +101,18 @@ export function FollowButton({
         className={className}
         data-following={following ? "true" : undefined}
         aria-pressed={following}
+        aria-busy={pending ? true : undefined}
         disabled={pending}
         onClick={() => void toggle()}
       >
         {following ? "Following" : "Follow"}
       </button>
-      <span className="follow-count">
+      <span className="follow-count" aria-live="polite">
         {followerCount} {followerCount === 1 ? "follower" : "followers"}
       </span>
       {error ? (
         <span className="follow-error" role="alert">
-          Try again
+          Could not update follow. Try again.
         </span>
       ) : null}
     </span>

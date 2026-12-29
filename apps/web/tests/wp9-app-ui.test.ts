@@ -365,6 +365,16 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(src).toContain("router.refresh()");
   });
 
+  it("FollowButton announces follower counts and names follow failures clearly", () => {
+    const src = readFileSync(
+      path.join(root, "apps/web/src/components/follow-button.tsx"),
+      "utf8",
+    );
+    expect(src).toContain('className="follow-count" aria-live="polite"');
+    expect(src).toContain("aria-busy={pending ? true : undefined}");
+    expect(src).toContain("Could not update follow. Try again.");
+    expect(src).not.toContain(">Try again<");
+  });
 });
 
 describe("WP9 Step 2: sign-up / reset surface the exact server password message", () => {
