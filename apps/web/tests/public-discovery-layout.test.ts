@@ -75,6 +75,15 @@ describe("public discovery layout regression guard", () => {
     expect(search).not.toContain("toISOString().slice(0, 10)");
   });
 
+  it("shows the active topic filter and a result status on /search", () => {
+    expect(search).toContain("Filtered to topic");
+    expect(search).toContain("Clear filter");
+    expect(search).toContain('role="status"');
+    expect(search).toContain('role="alert"');
+    expect(search).toContain("Showing {results.items.length}");
+    expect(search).toContain("clearFilterHref");
+  });
+
   it("applies the same full-width container and navigation to sibling pages", () => {
     for (const [name, text] of [
       ["/topics/[slug]", topicDetail],

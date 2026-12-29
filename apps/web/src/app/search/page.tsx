@@ -90,6 +90,9 @@ async function SearchResultsView({
   const params = await searchParams;
   const rawQuery = params.q ?? "";
   const topicSlug = params.topic?.trim() || undefined;
+  const clearFilterHref = `/search${
+    rawQuery.trim() !== "" ? `?q=${encodeURIComponent(rawQuery)}` : ""
+  }`;
 
   let results: SearchPageData | undefined;
   let errorMessage: string | undefined;
@@ -152,8 +155,23 @@ async function SearchResultsView({
         </form>
       </header>
 
+      {topicSlug ? (
+        <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
+          <span>
+            Filtered to topic <span className="font-mono">#{topicSlug}</span>
+          </span>
+          <Link
+            href={clearFilterHref}
+            prefetch={false}
+            className={`underline underline-offset-4 hover:opacity-80 ${FOCUS_RING}`}
+          >
+            Clear filter
+          </Link>
+        </p>
+      ) : null}
+
       {errorMessage ? (
-        <p className="text-sm text-[var(--text-muted)]">{errorMessage}</p>
+        <p role="alert" className="text-sm text-[var(--text-muted)]">{errorMessage}</p>
       ) : results === undefined ? (
         <p className="text-sm text-[var(--text-muted)]">
           Search across published posts by title or body.
@@ -164,6 +182,10 @@ async function SearchResultsView({
         </p>
       ) : (
         <>
+          <p role="status" className="mb-4 text-sm text-[var(--text-muted)]">
+            Showing {results.items.length} {results.items.length === 1 ? "result" : "results"} for
+            &ldquo;{results.query}&rdquo;{topicSlug ? ` in #${topicSlug}` : ""}.
+          </p>
           <ul className="space-y-6">
             {results.items.map((item) => (
               <li
