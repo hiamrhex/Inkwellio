@@ -321,6 +321,33 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(publishedHtml).not.toContain(">2026-11-27<");
   });
 
+  it("gives dashboard filter tabs roving focus and a labelled tab panel", () => {
+    const html = renderToStaticMarkup(
+      createElement(DashboardClient, {
+        publication: { id: "pub-1", slug: "pitch-notes", name: "Pitch Notes" },
+        initialPosts: [],
+      }),
+    );
+    expect(html).toContain('id="dashboard-tab-all"');
+    expect(html).toContain('aria-controls="dashboard-posts-panel"');
+    expect(html).toContain('role="tabpanel"');
+    expect(html).toContain('id="dashboard-posts-panel"');
+    expect(html).toContain('aria-labelledby="dashboard-tab-all"');
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('tabindex="-1"');
+
+    const clientSrc = fs.readFileSync(
+      path.join(root, "apps/web/src/components/studio/dashboard-client.tsx"),
+      "utf8",
+    );
+    expect(clientSrc).toContain("tabIndex={selected ? 0 : -1}");
+    expect(clientSrc).toContain("onKeyDown={moveTabFocus}");
+    expect(clientSrc).toContain("ArrowLeft");
+    expect(clientSrc).toContain("ArrowRight");
+    expect(clientSrc).toContain("Home");
+    expect(clientSrc).toContain("End");
+  });
+
   it("protected routes redirect anonymous users to /sign-in?next=...", () => {
     const dashSrc = fs.readFileSync(
       path.join(root, "apps/web/src/app/dashboard/page.tsx"),

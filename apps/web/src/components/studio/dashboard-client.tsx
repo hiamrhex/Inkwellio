@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -366,6 +366,24 @@ export function DashboardClient({
     setConfirmDeleteId(null);
   }
 
+  function moveTabFocus(event: ReactKeyboardEvent<HTMLDivElement>): void {
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]')];
+    const current = buttons.findIndex((button) => button === event.target);
+    if (current < 0) return;
+
+    const positions: Record<string, number> = {
+      ArrowLeft: (current + buttons.length - 1) % buttons.length,
+      ArrowRight: (current + 1) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    };
+    const next = buttons[positions[event.key] ?? -1];
+    if (!next) return;
+
+    event.preventDefault();
+    next.focus();
+  }
+
   const statusCounts = {
     draft: posts.filter((post) => post.status === "draft").length,
     published: posts.filter((post) => post.status === "published").length,
@@ -589,6 +607,7 @@ export function DashboardClient({
                   role="tablist"
                   aria-label="Filter posts by lifecycle state"
                   className="ghost-filter-bar"
+                  onKeyDown={moveTabFocus}
                 >
                   {TAB_LABELS.map((tab) => {
                     const count = countForTab(tab.key);
@@ -596,10 +615,13 @@ export function DashboardClient({
                     return (
                       <button
                         key={tab.key}
+                        id={`dashboard-tab-${tab.key}`}
                         type="button"
                         role="tab"
                         data-tab={tab.key}
                         aria-selected={selected}
+                        aria-controls="dashboard-posts-panel"
+                        tabIndex={selected ? 0 : -1}
                         onClick={() => selectTab(tab.key)}
                         className="ghost-filter-pill"
                         data-active={selected ? "true" : undefined}
@@ -626,7 +648,12 @@ export function DashboardClient({
               </div>
             </header>
 
-            <section aria-label="Posts" className="ghost-posts-section">
+            <section
+              id="dashboard-posts-panel"
+              role="tabpanel"
+              aria-labelledby={`dashboard-tab-${activeTab}`}
+              className="ghost-posts-section"
+            >
               {filteredPosts.length === 0 ? (
                 <div className="ghost-empty-state">
                   <h2 className="workspace-empty-title">
