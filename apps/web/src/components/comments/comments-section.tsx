@@ -47,6 +47,7 @@ export function CommentsSection({
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
 
   const signedIn = viewerUserId !== null;
   const trimmedLength = body.trim().length;
@@ -57,6 +58,7 @@ export function CommentsSection({
     if (!canSubmit) return;
     setSubmitting(true);
     setError(null);
+    setStatus("");
     try {
       const response = await fetch(`/api/posts/${encodeURIComponent(postId)}/comments`, {
         method: "POST",
@@ -68,6 +70,7 @@ export function CommentsSection({
       const data = (await response.json()) as { comment: CommentDto };
       setComments((current) => [...current, data.comment]);
       setBody("");
+      setStatus("Comment posted.");
     } catch {
       setError("We could not post that comment. Try again in a moment.");
     } finally {
@@ -79,6 +82,7 @@ export function CommentsSection({
     if (deletingId !== null) return;
     setDeletingId(commentId);
     setError(null);
+    setStatus("");
     try {
       const response = await fetch(
         `/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
@@ -90,6 +94,7 @@ export function CommentsSection({
       );
       if (!response.ok) throw new Error("Delete failed");
       setComments((current) => current.filter((comment) => comment.id !== commentId));
+      setStatus("Comment deleted.");
     } catch {
       setError("We could not delete that comment. Try again in a moment.");
     } finally {
@@ -105,6 +110,10 @@ export function CommentsSection({
           <span className="comments-count">{comments.length}</span>
         ) : null}
       </h2>
+
+      <p className="sr-only" role="status">
+        {status}
+      </p>
 
       {locked ? (
         <p className="comments-note">

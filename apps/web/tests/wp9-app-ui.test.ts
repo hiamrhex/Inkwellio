@@ -316,6 +316,29 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(src).not.toContain("disabled={deletingId === comment.id}");
   });
 
+  it("keeps a live status region for posted and deleted comments", () => {
+    const html = renderToStaticMarkup(
+      createElement(CommentsSection, {
+        postId: "p1",
+        publicationHandle: "half-space",
+        postPath: "/p/half-space/a-locked-piece",
+        viewerUserId: "u1",
+        publicationOwnerId: "owner1",
+        locked: false,
+        initialComments: [],
+      }),
+    );
+    expect(html).toContain('role="status"');
+
+    const src = readFileSync(
+      path.join(root, "apps/web/src/components/comments/comments-section.tsx"),
+      "utf8",
+    );
+    expect(src).toContain('setStatus("Comment posted.")');
+    expect(src).toContain('setStatus("Comment deleted.")');
+    expect(src).toContain("const [status, setStatus] = useState");
+  });
+
   it("shows the sign-in prompt for guests and hides the composer", () => {
     const html = renderToStaticMarkup(
       createElement(CommentsSection, {
@@ -341,6 +364,7 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(src).toContain("Your publication");
     expect(src).toContain("router.refresh()");
   });
+
 });
 
 describe("WP9 Step 2: sign-up / reset surface the exact server password message", () => {
