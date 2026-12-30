@@ -142,7 +142,7 @@ export function SignUpForm() {
           placeholder="Your name or publication name"
         />
         {nameError ? (
-          <p id="sign-up-name-error" className="auth-error">
+          <p id="sign-up-name-error" className="auth-error" role="alert">
             {nameError}
           </p>
         ) : null}
@@ -167,7 +167,7 @@ export function SignUpForm() {
           placeholder="you@example.com"
         />
         {emailError ? (
-          <p id="sign-up-email-error" className="auth-error">
+          <p id="sign-up-email-error" className="auth-error" role="alert">
             {emailError}
           </p>
         ) : null}
@@ -196,7 +196,7 @@ export function SignUpForm() {
           {PASSWORD_HINT}
         </p>
         {passwordError ? (
-          <p id="sign-up-password-error" className="auth-error">
+          <p id="sign-up-password-error" className="auth-error" role="alert">
             {passwordError}
           </p>
         ) : null}

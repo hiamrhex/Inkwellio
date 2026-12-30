@@ -105,7 +105,7 @@ export function ForgotPasswordForm() {
           placeholder="you@example.com"
         />
         {emailError ? (
-          <p id="forgot-email-error" className="auth-error">
+          <p id="forgot-email-error" className="auth-error" role="alert">
             {emailError}
           </p>
         ) : null}

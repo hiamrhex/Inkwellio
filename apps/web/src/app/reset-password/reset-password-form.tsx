@@ -164,7 +164,7 @@ export function ResetPasswordForm({
           {PASSWORD_HINT}
         </p>
         {passwordError ? (
-          <p id="reset-new-password-error" className="auth-error">
+          <p id="reset-new-password-error" className="auth-error" role="alert">
             {passwordError}
           </p>
         ) : null}
@@ -188,7 +188,7 @@ export function ResetPasswordForm({
           placeholder="Re-enter your new password"
         />
         {confirmError ? (
-          <p id="reset-confirm-password-error" className="auth-error">
+          <p id="reset-confirm-password-error" className="auth-error" role="alert">
             {confirmError}
           </p>
         ) : null}

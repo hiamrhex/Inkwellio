@@ -171,6 +171,13 @@ describe("Wave A Phase A2 — Auth & Legal policy, shell, and accessibility", ()
       expect(formSrc).toContain("parseAuthError");
     }
 
+    for (const formSrc of [signInForm, signUpForm, verifyEmailClient, forgotForm, resetForm]) {
+      const fieldErrors = formSrc.match(/className="auth-error"/g) ?? [];
+      const announced = formSrc.match(/className="auth-error" role="alert"/g) ?? [];
+      expect(fieldErrors.length).toBeGreaterThan(0);
+      expect(announced.length).toBe(fieldErrors.length);
+    }
+
     expect(cssSrc).toMatch(/\.auth-input\s*\{[^}]*background:\s*#0d0f14/);
     expect(cssSrc).toContain(".auth-input:-webkit-autofill");
     expect(cssSrc).toContain("0 0 0 1000px #0d0f14 inset");

@@ -137,7 +137,7 @@ export function SignInForm({
           placeholder="you@example.com"
         />
         {emailError ? (
-          <p id="sign-in-email-error" className="auth-error">
+          <p id="sign-in-email-error" className="auth-error" role="alert">
             {emailError}
           </p>
         ) : null}
@@ -164,7 +164,7 @@ export function SignInForm({
           placeholder="••••••••"
         />
         {passwordError ? (
-          <p id="sign-in-password-error" className="auth-error">
+          <p id="sign-in-password-error" className="auth-error" role="alert">
             {passwordError}
           </p>
         ) : null}

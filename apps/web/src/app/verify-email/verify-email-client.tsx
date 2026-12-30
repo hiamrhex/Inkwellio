@@ -189,7 +189,7 @@ export function VerifyEmailClient({
             placeholder="you@example.com"
           />
           {emailError ? (
-            <p id="verify-email-error" className="auth-error">
+            <p id="verify-email-error" className="auth-error" role="alert">
               {emailError}
             </p>
           ) : null}
