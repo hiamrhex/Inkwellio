@@ -84,6 +84,20 @@ describe("public discovery layout regression guard", () => {
     expect(search).toContain("clearFilterHref");
   });
 
+  it("marks topics loading, empty and failure states for assistive tech", () => {
+    expect(topics).toContain('<p role="alert" className="topics-empty">');
+    expect(topics).toContain('<p role="status" className="topics-empty">Loading topics...</p>');
+    expect(topics).toContain(
+      '<p role="status" className="topics-empty">There are no posts organized by topic yet.</p>',
+    );
+    expect(topicDetail).toContain(
+      '<p role="alert" className="text-[var(--text-muted)]">Topic feed is temporarily unavailable.</p>',
+    );
+    expect(topicDetail).toContain(
+      '<p role="status" className="text-[var(--text-muted)]">Loading topic...</p>',
+    );
+  });
+
   it("applies the same full-width container and navigation to sibling pages", () => {
     for (const [name, text] of [
       ["/topics/[slug]", topicDetail],

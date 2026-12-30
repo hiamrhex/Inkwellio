@@ -41,7 +41,7 @@ async function TopicsDirectoryView({ directory }: { directory: ReturnType<typeof
           <h1 className="topics-title">Topics</h1>
           <p className="topics-subtitle">Curated football writing channels</p>
         </header>
-        <p className="topics-empty">
+        <p role="alert" className="topics-empty">
           Topics are temporarily unavailable. Please try again shortly.
         </p>
       </main>
@@ -62,7 +62,7 @@ async function TopicsDirectoryView({ directory }: { directory: ReturnType<typeof
       </header>
 
       {activeTopics.length === 0 ? (
-        <p className="topics-empty">There are no posts organized by topic yet.</p>
+        <p role="status" className="topics-empty">There are no posts organized by topic yet.</p>
       ) : (
         <section aria-labelledby="topics-with-posts">
           <h2 id="topics-with-posts" className="topics-section-title">Sections</h2>
@@ -120,7 +120,7 @@ export default function TopicsPage() {
     <Suspense
       fallback={
         <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
-          <p className="topics-empty">Loading topics...</p>
+          <p role="status" className="topics-empty">Loading topics...</p>
         </main>
       }
     >
@@ -138,7 +138,7 @@ async function TopicsScreen() {
       <Suspense
         fallback={
           <main id="main-content" className="reader-main mx-auto px-6 py-12" style={PAGE_STYLE}>
-            <p className="topics-empty">Loading topics...</p>
+            <p role="status" className="topics-empty">Loading topics...</p>
           </main>
         }
       >

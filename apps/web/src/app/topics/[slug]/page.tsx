@@ -96,7 +96,7 @@ async function TopicFeedView({
     return (
       <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
         <Breadcrumb />
-        <p className="text-[var(--text-muted)]">Topic feed is temporarily unavailable.</p>
+        <p role="alert" className="text-[var(--text-muted)]">Topic feed is temporarily unavailable.</p>
       </main>
     );
   }
@@ -122,7 +122,7 @@ async function TopicFeedView({
       </header>
 
       {posts.length === 0 ? (
-        <p className="text-[var(--text-muted)]">No published posts in this topic yet.</p>
+        <p role="status" className="text-[var(--text-muted)]">No published posts in this topic yet.</p>
       ) : (
         <ul className="space-y-6">
           {posts.map((post) => (
@@ -179,7 +179,7 @@ export default function TopicDetailPage({
     <Suspense
       fallback={
         <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
-          <p className="text-[var(--text-muted)]">Loading topic...</p>
+          <p role="status" className="text-[var(--text-muted)]">Loading topic...</p>
         </main>
       }
     >
@@ -187,7 +187,7 @@ export default function TopicDetailPage({
         <Suspense
           fallback={
             <main id="main-content" className="reader-main mx-auto max-w-2xl px-6 py-12" style={PAGE_STYLE}>
-              <p className="text-[var(--text-muted)]">Loading topic...</p>
+              <p role="status" className="text-[var(--text-muted)]">Loading topic...</p>
             </main>
           }
         >
