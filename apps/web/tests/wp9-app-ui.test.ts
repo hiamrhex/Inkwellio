@@ -339,6 +339,39 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(src).toContain("const [status, setStatus] = useState");
   });
 
+  it("names each delete button after its comment author", () => {
+    const html = renderToStaticMarkup(
+      createElement(CommentsSection, {
+        postId: "p1",
+        publicationHandle: "half-space",
+        postPath: "/p/half-space/a-locked-piece",
+        viewerUserId: "owner1",
+        publicationOwnerId: "owner1",
+        locked: false,
+        initialComments: [
+          {
+            id: "c1",
+            postId: "p1",
+            authorUserId: "u2",
+            authorName: "Reader",
+            body: "First thought.",
+            createdAt: "2026-11-02T00:00:00.000Z",
+          },
+          {
+            id: "c2",
+            postId: "p1",
+            authorUserId: "u3",
+            authorName: "Editor",
+            body: "Second thought.",
+            createdAt: "2026-11-03T00:00:00.000Z",
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('aria-label="Delete comment by Reader"');
+    expect(html).toContain('aria-label="Delete comment by Editor"');
+  });
+
   it("shows the sign-in prompt for guests and hides the composer", () => {
     const html = renderToStaticMarkup(
       createElement(CommentsSection, {

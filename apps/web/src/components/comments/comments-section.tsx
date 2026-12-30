@@ -139,6 +139,7 @@ export function CommentsSection({
                       <button
                         type="button"
                         className="comment-delete"
+                        aria-label={`Delete comment by ${comment.authorName}`}
                         disabled={deletingId !== null}
                         aria-busy={deletingId === comment.id ? true : undefined}
                         onClick={() => void remove(comment.id)}
