@@ -24,6 +24,16 @@ function statusLabel(match: ScoreMatch): string {
   }).format(new Date(match.kickoff));
 }
 
+function statusAriaLabel(match: ScoreMatch): string {
+  if (match.status === "live") {
+    return match.minute === null ? "Live" : `Live, ${match.minute} minutes`;
+  }
+  if (match.status === "finished") {
+    return "Full time";
+  }
+  return `Kickoff ${statusLabel(match)}`;
+}
+
 /**
  * The /topics live scores strip. Server-rendered and presentation-only: the
  * caller passes a snapshot, and every provider failure has already been folded
@@ -40,7 +50,7 @@ export function ScoresStrip({ snapshot }: { readonly snapshot: ScoresSnapshot })
         <h2 className="scores-strip-heading" id="scores-heading">
           Scores
         </h2>
-        <p className="scores-unavailable">Scores unavailable</p>
+        <p className="scores-unavailable" role="status">Scores unavailable</p>
       </section>
     );
   }
@@ -70,7 +80,7 @@ export function ScoresStrip({ snapshot }: { readonly snapshot: ScoresSnapshot })
                 </span>
                 <span className="scores-score-cell">
                   <span className="scores-score">{scoreLabel(match)}</span>
-                  <span className="scores-status">
+                  <span className="scores-status" aria-label={statusAriaLabel(match)}>
                     {match.status === "live" ? (
                       <span className="scores-live-dot" aria-hidden="true" />
                     ) : null}

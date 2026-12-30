@@ -333,6 +333,7 @@ describe("ScoresStrip rendering", () => {
     const html = render({ kind: "unavailable" });
     expect(html).toContain("Scores unavailable");
     expect(html).toContain('class="scores-strip"');
+    expect(html).toContain('role="status"');
   });
 
   it("renders league, teams, mono scores, and live status", () => {
@@ -346,6 +347,7 @@ describe("ScoresStrip rendering", () => {
     expect(html).toContain("scores-score");
     expect(html).toContain("scores-live-dot");
     expect(html).toContain("Live 67");
+    expect(html).toContain('aria-label="Live, 67 minutes"');
     expect(html).not.toMatch(/text-transform/i);
   });
 
