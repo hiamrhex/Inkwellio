@@ -257,6 +257,11 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+body:has(.workspace-shell),
+body:has(.studio-shell) {
+  transition-duration: 140ms;
+}
+
 /*
  * In-app shells only. Every in-app face is loaded at the weight and style it
  * asks for, so synthesis would only hide a missing face. Landing and auth keep
@@ -3368,6 +3373,14 @@ body {
   --reader-top-spacing: 1rem;
 }
 
+/* In-app motion stays at or below the 150ms interaction ceiling. */
+.workspace-shell,
+.studio-shell {
+  --dur-fast: 140ms;
+  --dur-base: 140ms;
+  --duration-hover: 140ms;
+}
+
 .workspace-topbar {
   display: none;
 }
@@ -3486,8 +3499,8 @@ body {
 }
 
 .workspace-nav-link[data-active="true"] {
+  background: var(--bg-surface3);
   color: var(--text-primary);
-  box-shadow: inset 2px 0 0 var(--status-live);
 }
 
 .workspace-nav-link-muted {
@@ -4708,7 +4721,7 @@ body {
   flex-direction: column;
   transform: translateX(100%);
   visibility: hidden;
-  transition: transform 180ms var(--easing-out), visibility 180ms;
+  transition: transform var(--dur-fast) var(--easing-out), visibility var(--dur-fast);
 }
 
 .studio-drawer[data-open="true"] {
@@ -5040,6 +5053,9 @@ body {
 }
 
 .feed-card-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding-block: 2px;
   color: var(--text-primary);
   text-decoration: none;
@@ -5131,6 +5147,7 @@ body {
 .feed-topic-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-width: 44px;
   min-height: 44px;
   padding-inline-end: 6px;
@@ -5971,18 +5988,6 @@ body {
 
 .reading-pitch-line { opacity: 0.45; }
 
-@media (prefers-reduced-motion: no-preference) {
-  .reading-pitch-circle {
-    stroke-dasharray: 1;
-    animation: reading-pitch-trace 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-}
-
-@keyframes reading-pitch-trace {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-
 .reading-topics .topics-header {
   display: flex;
   align-items: center;
@@ -6030,7 +6035,9 @@ body {
 .article-reading-nav a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  min-width: 44px;
   min-height: 44px;
 }
 
@@ -6078,8 +6085,6 @@ body {
   background: var(--bg-surface1);
 }
 
-.settings-search:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-
 .settings-search input {
   width: 100%;
   min-height: 44px;
@@ -6088,6 +6093,12 @@ body {
   background: transparent;
   color: var(--text-primary);
   font-size: .875rem;
+}
+
+.settings-search input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: .25rem;
 }
 
 .settings-search kbd { color: var(--text-muted); font-size: .75rem; }
@@ -6164,10 +6175,5 @@ body {
 }
 
 .settings-group a[aria-current="location"] {
-  background: var(--bg-surface2);
-  box-shadow: inset 2px 0 var(--status-live);
-}
-
-@media (max-width: 680px) {
-  .settings-group a[aria-current="location"] { background: transparent; box-shadow: none; }
+  background: var(--bg-surface3);
 }
