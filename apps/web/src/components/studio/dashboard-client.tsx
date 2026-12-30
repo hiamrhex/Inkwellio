@@ -644,6 +644,16 @@ export function DashboardClient({
                     placeholder="Search posts"
                     className="ghost-dash-search"
                   />
+                  {titleQuery.trim() !== "" ? (
+                    <button
+                      type="button"
+                      onClick={() => setTitleQuery("")}
+                      className="mt-1 min-h-[44px] text-xs underline underline-offset-4"
+                      style={{ color: "var(--text-muted)" }}
+                    >
+                      Clear search
+                    </button>
+                  ) : null}
                 </div>
               </div>
             </header>

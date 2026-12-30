@@ -321,6 +321,24 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
     expect(publishedHtml).not.toContain(">2026-11-27<");
   });
 
+  it("offers a clear control once the dashboard post search has text", () => {
+    const emptyHtml = renderToStaticMarkup(
+      createElement(DashboardClient, {
+        publication: { id: "pub-1", slug: "pitch-notes", name: "Pitch Notes" },
+        initialPosts: [],
+      }),
+    );
+    expect(emptyHtml).not.toContain("Clear search");
+
+    const clientSrc = fs.readFileSync(
+      path.join(root, "apps/web/src/components/studio/dashboard-client.tsx"),
+      "utf8",
+    );
+    expect(clientSrc).toContain("Clear search");
+    expect(clientSrc).toContain('onClick={() => setTitleQuery("")}');
+    expect(clientSrc).toContain('titleQuery.trim() !== "" ? (');
+  });
+
   it("gives dashboard filter tabs roving focus and a labelled tab panel", () => {
     const html = renderToStaticMarkup(
       createElement(DashboardClient, {
