@@ -415,7 +415,9 @@ export function FeedView({
                         type="button"
                         className="feed-follow"
                         data-following={following ? "true" : undefined}
+                        aria-label={`Follow ${post.publication.name}`}
                         aria-pressed={following}
+                        aria-busy={followPending ? true : undefined}
                         disabled={followPending}
                         onClick={() => void toggleFollow(post.publication.slug)}
                       >
@@ -441,6 +443,7 @@ export function FeedView({
                       <button
                         type="button"
                         className="feed-lock-action"
+                        aria-busy={followPending ? true : undefined}
                         disabled={followPending}
                         onClick={() => void toggleFollow(post.publication.slug)}
                       >
@@ -484,6 +487,7 @@ export function FeedView({
             <button
               type="button"
               className="feed-more-button"
+              aria-busy={loadingMore ? true : undefined}
               onClick={() => void loadMore()}
               disabled={loadingMore}
             >

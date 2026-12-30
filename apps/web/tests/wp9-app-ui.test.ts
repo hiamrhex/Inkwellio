@@ -233,6 +233,27 @@ describe("WP9 Step 2: feed / follow / comments UI contract", () => {
     expect(html).not.toContain("feed-card-marker");
   });
 
+  it("names feed follow controls by publication and marks pending actions busy", () => {
+    const html = renderToStaticMarkup(
+      createElement(FeedView, {
+        initialPosts: posts,
+        initialNextCursor: null,
+        initialTab: "for_you",
+        preferences: { topicSlugs: [], defaultTab: "for_you" },
+        topics: [{ slug: "tactics", name: "Tactics" }],
+        ownPublicationSlug: null,
+      }),
+    );
+    expect(html).toContain('aria-label="Follow Half Space"');
+
+    const src = readFileSync(
+      path.join(root, "apps/web/src/components/feed/feed-view.tsx"),
+      "utf8",
+    );
+    expect(src).toContain("aria-busy={followPending ? true : undefined}");
+    expect(src).toContain("aria-busy={loadingMore ? true : undefined}");
+  });
+
   it("hides the Follow toggle on the reader's own publication", () => {
     const html = renderToStaticMarkup(
       createElement(FeedView, {
