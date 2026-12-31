@@ -5204,7 +5204,10 @@ body:has(.studio-shell) {
   cursor: pointer;
 }
 
+html:has(.feed-tune-panel) { overflow: hidden; }
+
 .feed-tune-panel {
+  overscroll-behavior-y: contain;
   position: fixed;
   top: 0;
   right: 0;

@@ -103,3 +103,11 @@ describe("feed settings dialog", () => {
     expect(feed).toContain("tuneOpen ? closeSettings() : openSettings()");
   });
 });
+
+describe("shared Feed links", () => {
+  it("restores a valid view and falls back to the reader default for invalid tabs", async () => {
+    const { resolveFeedView } = await import("../src/components/feed/feed-types");
+    expect(resolveFeedView("latest", "tactics", "following")).toEqual({ tab: "latest", topic: "tactics" });
+    expect(resolveFeedView("invalid", "", "following")).toEqual({ tab: "following", topic: "" });
+  });
+});

@@ -6,9 +6,9 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import {
   FeedView,
 } from "@/components/feed/feed-view";
-import type {
-  FeedPostDto,
-  FeedTabDto,
+import {
+  resolveFeedView,
+  type FeedPostDto,
 } from "@/components/feed/feed-types";
 import { resolveStudioSession } from "@/components/studio/server-data";
 import {
@@ -52,31 +52,41 @@ function FeedFallback() {
   );
 }
 
-async function loadFeedScreenData(userId: string) {
+type FeedQuery = { tab?: string | string[]; topic?: string | string[] };
+
+async function loadFeedScreenData(userId: string, query: FeedQuery) {
   return withPublicDbTimeout(async (executor) => {
     const preferences = await getReaderPreferences(executor, userId);
+    const view = resolveFeedView(query.tab, query.topic, preferences.defaultTab);
     const [feed, owned, topics] = await Promise.all([
       getFeed(executor, {
         actorId: userId,
-        tab: preferences.defaultTab,
+        tab: view.tab,
+        topic: view.topic || undefined,
         limit: FEED_PAGE_SIZE_DEFAULT,
       }),
       listPublicationsForOwner(executor, { userId }),
       listTopics(executor),
     ]);
-    return { preferences, feed, owned, topics };
+    return { preferences, feed, owned, topics, view };
   });
 }
 
-async function FeedScreen() {
+async function FeedScreen({ searchParams }: { searchParams: Promise<FeedQuery> }) {
+  const query = await searchParams;
   const session = await resolveStudioSession(await headers());
   if (session === null) {
-    redirect("/sign-in?next=%2Ffeed");
+    const params = new URLSearchParams();
+    for (const key of ["tab", "topic"] as const) {
+      if (typeof query[key] === "string") params.set(key, query[key]);
+    }
+    if (params.size === 0) redirect("/sign-in?next=%2Ffeed");
+    redirect(`/sign-in?next=${encodeURIComponent("/feed?" + params.toString())}`);
   }
 
   let loaded: Awaited<ReturnType<typeof loadFeedScreenData>> | null = null;
   try {
-    loaded = await loadFeedScreenData(session.userId);
+    loaded = await loadFeedScreenData(session.userId, query);
   } catch {
     loaded = null;
   }
@@ -99,14 +109,13 @@ async function FeedScreen() {
     );
   }
 
-  const initialTab: FeedTabDto = loaded.preferences.defaultTab;
-
   return (
     <WorkspaceShell activePath="/feed">
       <FeedView
         initialPosts={loaded.feed.posts.map(toFeedPostDto)}
         initialNextCursor={loaded.feed.nextCursor}
-        initialTab={initialTab}
+        initialTab={loaded.view.tab}
+        initialTopic={loaded.view.topic}
         preferences={{
           topicSlugs: loaded.preferences.topicSlugs,
           defaultTab: loaded.preferences.defaultTab,
@@ -121,10 +130,10 @@ async function FeedScreen() {
   );
 }
 
-export default function FeedPage() {
+export default function FeedPage({ searchParams }: { searchParams: Promise<FeedQuery> }) {
   return (
     <Suspense fallback={<FeedFallback />}>
-      <FeedScreen />
+      <FeedScreen searchParams={searchParams} />
     </Suspense>
   );
 }

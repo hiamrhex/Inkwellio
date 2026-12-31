@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { ReadingPitch } from "@/components/reading-pitch";
 import {
   FEED_TABS,
+  resolveFeedView,
   type FeedPostDto,
   type FeedPreferencesDto,
   type FeedTabDto,
@@ -17,6 +18,7 @@ const FOCUS_RING =
 interface FeedViewProps {
   readonly initialPosts: readonly FeedPostDto[];
   readonly initialNextCursor: string | null;
+  readonly initialTopic?: string;
   readonly initialTab: FeedTabDto;
   readonly preferences: FeedPreferencesDto;
   readonly topics: readonly FeedTopicDto[];
@@ -41,12 +43,14 @@ export function FeedView({
   initialPosts,
   initialNextCursor,
   initialTab,
+  initialTopic = "",
   preferences,
   topics,
   ownPublicationSlug,
 }: FeedViewProps) {
   const [tab, setTab] = useState<FeedTabDto>(initialTab);
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(initialTopic);
+  const viewVersion = useRef(0);
   const [posts, setPosts] = useState<readonly FeedPostDto[]>(initialPosts);
   const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor);
   const [loading, setLoading] = useState(false);
@@ -66,6 +70,7 @@ export function FeedView({
   );
   const [draftTab, setDraftTab] = useState<FeedTabDto>(preferences.defaultTab);
   const [savingPreferences, setSavingPreferences] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const tuneToggleRef = useRef<HTMLButtonElement>(null);
   const tunePanelRef = useRef<HTMLElement>(null);
@@ -114,6 +119,7 @@ export function FeedView({
     setDraftTopics(savedPreferences.topicSlugs);
     setDraftTab(savedPreferences.defaultTab);
     setSavedNotice(false);
+    setSaveError(false);
     setTuneOpen(true);
   }
 
@@ -132,6 +138,7 @@ export function FeedView({
     nextTopic: string,
     cursor?: string,
   ): Promise<void> {
+    const version = viewVersion.current;
     const params = new URLSearchParams({ tab: nextTab, limit: "20" });
     if (nextTopic !== "") params.set("topic", nextTopic);
     if (cursor !== undefined) params.set("cursor", cursor);
@@ -145,6 +152,7 @@ export function FeedView({
       throw new Error("Feed unavailable");
     }
     const data = (await response.json()) as FeedResponse;
+    if (version !== viewVersion.current) return;
     setPosts((current) => (cursor === undefined ? data.posts : [...current, ...data.posts]));
     setNextCursor(data.nextCursor);
     setFollowState((current) => {
@@ -159,27 +167,54 @@ export function FeedView({
   }
 
   async function reload(nextTab: FeedTabDto, nextTopic: string): Promise<void> {
+    const version = ++viewVersion.current;
     setLoading(true);
     setError(null);
     try {
       await fetchFeed(nextTab, nextTopic);
     } catch {
+      if (version !== viewVersion.current) return;
       setError("We could not load that view. Try again in a moment.");
     } finally {
-      setLoading(false);
+      if (version === viewVersion.current) setLoading(false);
     }
   }
 
+  function changeView(nextTab: FeedTabDto, nextTopic: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", nextTab);
+    if (nextTopic) url.searchParams.set("topic", nextTopic);
+    else url.searchParams.delete("topic");
+    window.history.pushState(null, "", url);
+    setTab(nextTab);
+    setTopic(nextTopic);
+    void reload(nextTab, nextTopic);
+  }
+
+  const restoreView = useEffectEvent(() => {
+    const params = new URLSearchParams(window.location.search);
+    const view = resolveFeedView(params.get("tab"), params.get("topic"), savedPreferences.defaultTab);
+    setTab(view.tab);
+    setTopic(view.topic);
+    void reload(view.tab, view.topic);
+  });
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (window.location.pathname === "/feed") restoreView();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   function selectTab(nextTab: FeedTabDto): void {
     if (nextTab === tab || loading) return;
-    setTab(nextTab);
-    void reload(nextTab, topic);
+    changeView(nextTab, topic);
   }
 
   function selectTopic(nextTopic: string): void {
     if (nextTopic === topic || loading) return;
-    setTopic(nextTopic);
-    void reload(tab, nextTopic);
+    changeView(tab, nextTopic);
   }
 
   async function loadMore(): Promise<void> {
@@ -253,6 +288,7 @@ export function FeedView({
 
   async function savePreferences(): Promise<void> {
     if (savingPreferences) return;
+    setSaveError(false);
     setSavingPreferences(true);
     setSavedNotice(false);
     try {
@@ -274,11 +310,10 @@ export function FeedView({
       setDraftTab(data.defaultTab);
       setSavedNotice(true);
       if (data.defaultTab !== tab) {
-        setTab(data.defaultTab);
-        void reload(data.defaultTab, topic);
+        changeView(data.defaultTab, topic);
       }
     } catch {
-      setError("We could not save your feed preferences. Try again in a moment.");
+      setSaveError(true);
     } finally {
       setSavingPreferences(false);
     }
@@ -586,6 +621,8 @@ export function FeedView({
                 </span>
               ) : null}
             </div>
+
+            {saveError && <p className="feed-error" role="alert">Your preferences could not be saved. Try saving again.</p>}
 
             <p className="feed-tune-summary">
               {savedPreferences.topicSlugs.length === 0

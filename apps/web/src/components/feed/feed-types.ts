@@ -38,3 +38,14 @@ export const FEED_TABS: ReadonlyArray<{
   { key: "following", label: "Following" },
   { key: "latest", label: "Latest" },
 ];
+
+export function resolveFeedView(
+  rawTab: unknown,
+  rawTopic: unknown,
+  defaultTab: FeedTabDto,
+) {
+  const tab = FEED_TABS.find((item) => item.key === rawTab)?.key ?? defaultTab;
+  const topic = typeof rawTopic === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawTopic)
+    && rawTopic.length <= 64 ? rawTopic : "";
+  return { tab, topic };
+}

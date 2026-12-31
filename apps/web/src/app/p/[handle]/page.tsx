@@ -133,15 +133,17 @@ async function PublicationFeedView({
                 >
                   {item.title}
                 </Link>
-                <div className="publication-post-meta">
-                  {item.visibility === "followers_only" ? (
-                    <span className="post-lock-badge">Followers only</span>
-                  ) : null}
-                  <span className="font-mono text-xs text-[var(--text-faint)]">
-                    {item.commentCount}{" "}
-                    {item.commentCount === 1 ? "comment" : "comments"}
-                  </span>
-                </div>
+                {(item.commentCount > 0 || item.visibility === "followers_only") && (
+                  <div className="publication-post-meta">
+                    {item.visibility === "followers_only" ? (
+                      <span className="post-lock-badge">Followers only</span>
+                    ) : null}
+                    {item.commentCount > 0 && <span className="font-mono text-xs text-[var(--text-faint)]">
+                      {item.commentCount}{" "}
+                      {item.commentCount === 1 ? "comment" : "comments"}
+                    </span>}
+                  </div>
+                )}
                 <p className="publication-post-excerpt">{item.excerpt}</p>
               </div>
             </li>
