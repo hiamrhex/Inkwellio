@@ -1,7 +1,6 @@
 /**
  * Public API of the topics module.
  */
-export { postTopics, topics } from "./schema";
 export {
   SEED_TOPICS,
   seedTopics,
@@ -13,17 +12,18 @@ export {
   TOPIC_PAGE_SIZE_MAX,
   fetchTopicPublishedPage,
   getTopicBySlug,
+  listAssignedTopics,
   listTopics,
   normalizeTopicSlug,
   parseTimestamp,
   validateFeedPagination,
+  type AssignedTopic,
   type TopicFeedPage,
   type TopicPostItem,
   type TopicSummary,
 } from "./reads";
 export {
   setPostTopics,
-  type AssignedTopic,
   type SetPostTopicsInput,
   type SetPostTopicsResult,
 } from "./service/assign";

@@ -33,6 +33,7 @@ const shippedConfig = require(
 const failingFixtures: Record<string, string> = {
   "app-only-imports-module-public-api": "bad-app-import",
   "modules-import-only-other-module-public-api": "bad-module-import",
+  "module-schemas-import-only-other-module-schema": "bad-schema-import",
   "kernel-independent-of-modules": "bad-kernel-import",
   "no-circular": "bad-cycle",
 };

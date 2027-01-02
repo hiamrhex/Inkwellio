@@ -8,9 +8,11 @@ import {
   parseSlug,
   pgCode,
   queryable,
+  requireActor,
   rows,
   toNumber,
   validation,
+  type Actor,
   type Executor,
   type Queryable,
 } from "@/modules/publications";
@@ -25,6 +27,12 @@ const UUID_PATTERN =
 export type TopicSummary = TopicRecord & {
   readonly publishedCount: number;
   readonly latestPublicTitle?: string | null;
+};
+
+export type AssignedTopic = {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
 };
 
 export type TopicPostItem = {
@@ -140,6 +148,34 @@ export async function listTopics(
     publishedCount: toNumber(entry.published_count),
     ...(options?.includeLatestPublicTitle ? { latestPublicTitle: entry.latest_public_title ?? null } : {}),
   }));
+}
+
+/**
+ * Owner-scoped topic assignments for the post studio. The join checks the
+ * publication owner, so a stranger's post id resolves to the same empty list
+ * as a post with no topics. A malformed id never reaches the driver.
+ */
+export async function listAssignedTopics(
+  executor: Executor,
+  postId: string,
+  actor: Actor,
+): Promise<AssignedTopic[]> {
+  const user = requireActor(actor);
+  if (!UUID_PATTERN.test(postId)) return [];
+  const q: Queryable = queryable(executor);
+  return rows<AssignedTopic>(
+    q,
+    sql`
+      SELECT t.id, t.slug, t.name
+        FROM post_topics pt
+        JOIN topics t ON t.id = pt.topic_id
+        JOIN posts p ON p.id = pt.post_id
+        JOIN publications pub ON pub.id = p.publication_id
+       WHERE pt.post_id = ${postId}
+         AND pub.owner_id = ${user.userId}
+       ORDER BY t.name ASC
+    `,
+  );
 }
 
 /** Looks up one curated topic by slug; returns undefined if invalid or missing. */

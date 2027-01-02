@@ -3,7 +3,12 @@ import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { closeDb, getDb, getPool } from "../../src/kernel/db";
 import { getCapturingTransport } from "../../src/modules/identity";
-import { seedTopics } from "../../src/modules/topics";
+import {
+  countOwnerPostsByStatus,
+  listOwnerPostSummaries,
+} from "../../src/modules/posts";
+import { getPublicationDefaultVisibilityForOwner } from "../../src/modules/publications";
+import { listAssignedTopics, seedTopics } from "../../src/modules/topics";
 import { POST as authPost, GET as authGet } from "../../src/app/api/auth/[...all]/route";
 import { POST as publicationsPost } from "../../src/app/api/publications/route";
 import { POST as postsPost } from "../../src/app/api/posts/route";
@@ -601,6 +606,7 @@ describe.skipIf(!DATABASE_URL)(
             "draft",
             "published",
           ]);
+          expect(dashA.posts.every((p) => p.visibility === "public")).toBe(true);
         }
 
         const dashB = await loadDashboardData({ userId: userB.userId });
@@ -622,6 +628,7 @@ describe.skipIf(!DATABASE_URL)(
           expect(studioOwner.title).toBe("User A Published Article");
           expect(studioOwner.bodyMarkdown).toBe("User A published body text");
           expect(studioOwner.status).toBe("published");
+          expect(studioOwner.visibility).toBe("public");
           expect(studioOwner.assignedTopics.map((t) => t.slug)).toEqual([
             "analytics",
             "tactics",
@@ -654,6 +661,7 @@ describe.skipIf(!DATABASE_URL)(
             published: 1,
             deleted: 1,
           });
+          expect(settingsA.publicationVisibility).toBe("public");
         }
 
         const settingsB = await loadSettingsData({
@@ -670,6 +678,36 @@ describe.skipIf(!DATABASE_URL)(
             deleted: 0,
           });
         }
+
+        // Module-owned read models enforce the owner predicate themselves.
+        const executor = { kind: "db", db: getDb() } as const;
+        expect(
+          (await listAssignedTopics(executor, pubPost.id, { userId: userA.userId })).map(
+            (t) => t.slug,
+          ),
+        ).toEqual(["analytics", "tactics"]);
+        expect(
+          await listAssignedTopics(executor, pubPost.id, { userId: userB.userId }),
+        ).toEqual([]);
+        expect(
+          await listAssignedTopics(executor, "not-a-uuid", { userId: userA.userId }),
+        ).toEqual([]);
+        expect(
+          await listOwnerPostSummaries(executor, { userId: userB.userId }),
+        ).toEqual([]);
+        expect(
+          await countOwnerPostsByStatus(executor, { userId: userB.userId }),
+        ).toEqual({ draft: 0, published: 0, deleted: 0 });
+        expect(
+          await getPublicationDefaultVisibilityForOwner(executor, {
+            userId: userB.userId,
+          }),
+        ).toBeNull();
+        expect(
+          await getPublicationDefaultVisibilityForOwner(executor, {
+            userId: userA.userId,
+          }),
+        ).toBe("public");
       },
     );
   },

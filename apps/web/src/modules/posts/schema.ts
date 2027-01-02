@@ -11,8 +11,8 @@ import {
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import { publications } from "@/modules/publications";
-import { users } from "@/modules/identity";
+import { publications } from "@/modules/publications/schema";
+import { users } from "@/modules/identity/schema";
 import { slugFormatCheck } from "@/kernel/sql";
 
 /**

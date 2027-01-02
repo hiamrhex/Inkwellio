@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, index, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import { posts } from "@/modules/posts";
+import { posts } from "@/modules/posts/schema";
 import { slugFormatCheck } from "@/kernel/sql";
 
 /**

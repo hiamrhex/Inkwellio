@@ -4,12 +4,15 @@ import {
   pgCode,
   queryable,
   requireActor,
+  row,
   rows,
   type Actor,
   type Executor,
   type Queryable,
 } from "./domain";
 import type { PublicationSummary } from "./reads";
+
+export type PublicationDefaultVisibility = "public" | "followers_only";
 
 /**
  * The caller's own publications (WP3b).
@@ -67,4 +70,30 @@ export async function getOwnedPublication(
   const hit = found[0];
   if (hit === undefined || hit.owner_id !== user.userId) throw notFound();
   return { id: hit.id, slug: hit.slug, name: hit.name };
+}
+
+/**
+ * Owner-scoped publication audience setting for settings.
+ *
+ * The query filters on the actor's id and returns `null` when the caller has
+ * no publication yet, so the module interface stays zero-or-one like
+ * `listPublicationsForOwner` and never exposes another owner's default.
+ */
+export async function getPublicationDefaultVisibilityForOwner(
+  executor: Executor,
+  actor: Actor,
+): Promise<PublicationDefaultVisibility | null> {
+  const user = requireActor(actor);
+  const q: Queryable = queryable(executor);
+  const hit = await row<{ default_visibility: string }>(
+    q,
+    sql`
+      SELECT default_visibility
+        FROM publications
+       WHERE owner_id = ${user.userId}
+       LIMIT 1
+    `,
+  );
+  if (hit === undefined) return null;
+  return hit.default_visibility === "followers_only" ? "followers_only" : "public";
 }

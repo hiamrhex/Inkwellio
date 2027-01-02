@@ -3,6 +3,7 @@ import {
   notFound,
   pgCode,
   queryable,
+  requireActor,
   rows,
   toDate,
   validation,
@@ -11,6 +12,7 @@ import {
   type Queryable,
 } from "@/modules/publications";
 import { isOwner } from "./service/ownership";
+import type { Visibility } from "./service/social";
 
 /**
  * Read paths for posts.
@@ -33,6 +35,7 @@ type PostRow = {
   id: string;
   slug: string;
   status: "draft" | "published" | "deleted";
+  visibility: Visibility;
   published_revision_id: string | null;
   published_at: unknown;
   deleted_at: unknown;
@@ -45,9 +48,28 @@ export type Post = {
   readonly id: string;
   readonly slug: string;
   readonly status: "draft" | "published" | "deleted";
+  readonly visibility: Visibility;
   readonly publishedRevisionId: string | null;
   readonly publishedAt: Date | null;
   readonly deletedAt: Date | null;
+};
+
+/** One row in the writer's dashboard read model, already owner-scoped. */
+export type OwnerPostSummary = {
+  readonly id: string;
+  readonly slug: string;
+  readonly title: string;
+  readonly status: "draft" | "published" | "deleted";
+  readonly visibility: Visibility;
+  readonly version: number;
+  readonly updatedAt: Date;
+  readonly publishedAt: Date | null;
+};
+
+export type OwnerPostStatusCounts = {
+  readonly draft: number;
+  readonly published: number;
+  readonly deleted: number;
 };
 
 /** Publicly readable post with its active published revision content. */
@@ -224,6 +246,7 @@ export async function getPostById(
         SELECT p.id,
                p.slug,
                p.status,
+               p.visibility,
                p.published_revision_id,
                p.published_at,
                p.deleted_at,
@@ -250,10 +273,108 @@ export async function getPostById(
     id: row.id,
     slug: row.slug,
     status: row.status,
+    visibility: row.visibility,
     publishedRevisionId: row.published_revision_id,
     publishedAt: toDate(row.published_at),
     deletedAt: toDate(row.deleted_at),
   };
+}
+
+/**
+ * Owner-scoped dashboard read model: every lifecycle state of the actor's
+ * posts, joined to the mutable draft state in the posts module. The owner
+ * predicate lives in the query so a stranger cannot read another writer's
+ * summaries even if a caller forgets a publication lookup.
+ */
+export async function listOwnerPostSummaries(
+  executor: Executor,
+  actor: Actor,
+): Promise<OwnerPostSummary[]> {
+  const user = requireActor(actor);
+  const q: Queryable = queryable(executor);
+  const found = await rows<{
+    id: string;
+    slug: string;
+    title: string | null;
+    status: "draft" | "published" | "deleted";
+    visibility: Visibility;
+    version: unknown;
+    updated_at: unknown;
+    published_at: unknown;
+  }>(
+    q,
+    sql`
+      SELECT p.id,
+             p.slug,
+             d.title,
+             p.status,
+             p.visibility,
+             d.version,
+             COALESCE(d.updated_at, p.updated_at) AS updated_at,
+             p.published_at
+        FROM posts p
+        JOIN publications pub ON pub.id = p.publication_id
+        LEFT JOIN draft_state d ON d.post_id = p.id
+       WHERE pub.owner_id = ${user.userId}
+       ORDER BY p.updated_at DESC, p.id DESC
+    `,
+  );
+
+  return found.map((row) => {
+    const updatedAt = toDate(row.updated_at);
+    if (updatedAt === null) {
+      throw new Error("A post summary row has no updated_at");
+    }
+    const version =
+      row.version === null || row.version === undefined ? 0 : Number(row.version);
+    if (!Number.isFinite(version)) {
+      throw new Error("Expected a numeric draft version");
+    }
+    return {
+      id: row.id,
+      slug: row.slug,
+      title: row.title ?? "",
+      status: row.status,
+      visibility: row.visibility,
+      version,
+      updatedAt,
+      publishedAt: toDate(row.published_at),
+    };
+  });
+}
+
+/**
+ * Owner-scoped post counts by lifecycle state for settings. Any state other
+ * than published or deleted counts as draft, matching the settings summary.
+ */
+export async function countOwnerPostsByStatus(
+  executor: Executor,
+  actor: Actor,
+): Promise<OwnerPostStatusCounts> {
+  const user = requireActor(actor);
+  const q: Queryable = queryable(executor);
+  const found = await rows<{ status: string; count: unknown }>(
+    q,
+    sql`
+      SELECT p.status, COUNT(*)::bigint AS count
+        FROM posts p
+        JOIN publications pub ON pub.id = p.publication_id
+       WHERE pub.owner_id = ${user.userId}
+       GROUP BY p.status
+    `,
+  );
+
+  let draft = 0;
+  let published = 0;
+  let deleted = 0;
+  for (const row of found) {
+    const count = Number(row.count);
+    if (!Number.isFinite(count)) throw new Error("Expected a numeric post count");
+    if (row.status === "published") published += count;
+    else if (row.status === "deleted") deleted += count;
+    else draft += count;
+  }
+  return { draft, published, deleted };
 }
 
 /** The coordinates WP4 needs to purge every cached page a post can appear on. */

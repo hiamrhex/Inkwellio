@@ -6,15 +6,6 @@
  * `./errors`, and two different `Actor` exports would invite the wrong one.
  */
 export {
-  draftState,
-  postComments,
-  postRevisions,
-  posts,
-  postSlugHistory,
-  publicationFollows,
-  readerPreferences,
-} from "./schema";
-export {
   ServiceError,
   conflict,
   forbidden,
@@ -107,13 +98,17 @@ export { type Db, type Executor, type Queryable } from "./service/executor";
 export {
   FEED_PAGE_SIZE_DEFAULT,
   FEED_PAGE_SIZE_MAX,
+  countOwnerPostsByStatus,
   fetchPublishedPage,
   getPostById,
   getPostCacheTarget,
   getPublishedPostById,
+  listOwnerPostSummaries,
   type FeedCursor,
   type FeedItem,
   type FeedPage,
+  type OwnerPostStatusCounts,
+  type OwnerPostSummary,
   type Post,
   type PostCacheTarget,
   type PublishedPostContent,

@@ -14,7 +14,7 @@ import {
   notFound,
   type PostStatus,
 } from "@/modules/posts";
-import { normalizeTopicSlug } from "../reads";
+import { normalizeTopicSlug, type AssignedTopic } from "../reads";
 import { MAX_POST_TOPICS } from "../topic-selection";
 
 /**
@@ -33,12 +33,6 @@ export type SetPostTopicsInput = {
   readonly actor: Actor;
   readonly postId: string;
   readonly topicSlugs: readonly string[];
-};
-
-export type AssignedTopic = {
-  readonly id: string;
-  readonly slug: string;
-  readonly name: string;
 };
 
 export type SetPostTopicsResult = {

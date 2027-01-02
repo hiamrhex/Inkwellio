@@ -49,11 +49,22 @@ function createSeamRules(root = SRC_ROOT) {
       name: "modules-import-only-other-module-public-api",
       severity: "error",
       comment:
-        "A module may import another module only through its index.ts. Imports inside the same module are unrestricted. $1 is the importing module's directory name.",
-      from: { path: `^${at}/modules/([^/]+)/` },
+        "A module may import another module only through its index.ts. Imports inside the same module are unrestricted. Schema declarations have their own stricter seam below. $1 is the importing module's directory name.",
+      from: { path: `^${at}/modules/([^/]+)/(?!schema\\.ts$)` },
       to: {
         path: `^${at}/modules/(?!$1/)[^/]+/`,
         pathNot: "/index\\.ts$",
+      },
+    },
+    {
+      name: "module-schemas-import-only-other-module-schema",
+      severity: "error",
+      comment:
+        "A module schema.ts may import another module only through its schema.ts, keeping raw tables out of module public APIs.",
+      from: { path: `^${at}/modules/([^/]+)/schema\\.ts$` },
+      to: {
+        path: `^${at}/modules/(?!$1/)[^/]+/`,
+        pathNot: `^${at}/modules/[^/]+/schema\\.ts$`,
       },
     },
     {

@@ -5,7 +5,6 @@
  * this table, so the shared domain primitives live here and posts re-exports
  * them. No import here may reach into `modules/posts`.
  */
-export { publications, publicationSlugHistory } from "./schema";
 export {
   MAX_SLUG_LENGTH,
   RESERVED_SLUGS,
@@ -46,6 +45,8 @@ export {
 } from "./reads";
 export {
   getOwnedPublication,
+  getPublicationDefaultVisibilityForOwner,
   listPublicationsForOwner,
+  type PublicationDefaultVisibility,
 } from "./owner-reads";
 export { parsePublicationBio, parsePublicationName } from "./validation";

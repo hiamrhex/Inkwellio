@@ -1,29 +1,27 @@
-import { asc, desc, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/kernel/db";
 import { getAuth } from "@/modules/identity";
 import {
-  draftState,
+  countOwnerPostsByStatus,
   getDraftForOwner,
   getPostById,
   getReaderPreferences,
-  posts,
+  listOwnerPostSummaries,
   type PostStatus,
   type ReaderPreferencesView,
   type Visibility,
 } from "@/modules/posts";
 import {
+  getPublicationDefaultVisibilityForOwner,
   isServiceError,
   listPublicationsForOwner,
-  publications,
   type Actor,
   type Executor,
   type PublicationSummary,
 } from "@/modules/publications";
 import {
+  listAssignedTopics,
   listTopics,
-  postTopics,
-  topics,
   type AssignedTopic,
   type TopicSummary,
 } from "@/modules/topics";
@@ -159,44 +157,26 @@ export async function loadDashboardData(
   try {
     const db = getDb();
     const executor: Executor = { kind: "db", db };
-    const ownPubs = await listPublicationsForOwner(executor, actor);
+    const [ownPubs, postRows] = await Promise.all([
+      listPublicationsForOwner(executor, actor),
+      listOwnerPostSummaries(executor, actor),
+    ]);
     const publication = ownPubs[0] ?? null;
 
     if (publication === null) {
       return { kind: "ready", publication: null, posts: [] };
     }
 
-    const rows = await db
-      .select({
-        id: posts.id,
-        slug: posts.slug,
-        status: posts.status,
-        visibility: posts.visibility,
-        publishedAt: posts.publishedAt,
-        postUpdatedAt: posts.updatedAt,
-        draftTitle: draftState.title,
-        draftVersion: draftState.version,
-        draftUpdatedAt: draftState.updatedAt,
-      })
-      .from(posts)
-      .leftJoin(draftState, eq(draftState.postId, posts.id))
-      .where(eq(posts.publicationId, publication.id))
-      .orderBy(desc(posts.updatedAt), desc(posts.id));
-
-    const summaries: DashboardPostSummary[] = rows.map((row) => {
-      const updated = row.draftUpdatedAt ?? row.postUpdatedAt;
-      const status = row.status as PostStatus;
-      return {
-        id: row.id,
-        slug: row.slug,
-        title: row.draftTitle ?? "",
-        status,
-        visibility: row.visibility as Visibility,
-        version: row.draftVersion ?? 0,
-        updatedAt: updated.toISOString(),
-        publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
-      };
-    });
+    const summaries: DashboardPostSummary[] = postRows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      status: row.status,
+      visibility: row.visibility,
+      version: row.version,
+      updatedAt: row.updatedAt.toISOString(),
+      publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    }));
 
     return {
       kind: "ready",
@@ -229,24 +209,10 @@ export async function loadStudioPostData(
       return { kind: "not_found" };
     }
 
-    const [post, draft, visibilityRows, assignedTopics, allTopics] = await Promise.all([
+    const [post, draft, assignedTopics, allTopics] = await Promise.all([
       getPostById(executor, postId, actor),
       getDraftForOwner(executor, postId, actor),
-      db
-        .select({ visibility: posts.visibility })
-        .from(posts)
-        .where(eq(posts.id, postId))
-        .limit(1),
-      db
-        .select({
-          id: topics.id,
-          slug: topics.slug,
-          name: topics.name,
-        })
-        .from(postTopics)
-        .innerJoin(topics, eq(topics.id, postTopics.topicId))
-        .where(eq(postTopics.postId, postId))
-        .orderBy(asc(topics.name)),
+      listAssignedTopics(executor, postId, actor),
       listTopics(executor),
     ]);
 
@@ -257,7 +223,7 @@ export async function loadStudioPostData(
       postId: post.id,
       slug: post.slug,
       status: post.status,
-      visibility: (visibilityRows[0]?.visibility ?? "public") as Visibility,
+      visibility: post.visibility,
       version: draft.version,
       title: draft.title,
       bodyMarkdown: draft.bodyMarkdown,
@@ -305,38 +271,20 @@ export async function loadSettingsData(
       };
     }
 
-    const [postRows, visibilityRows] = await Promise.all([
-      db
-        .select({ status: posts.status })
-        .from(posts)
-        .where(eq(posts.publicationId, publication.id)),
-      db
-        .select({ defaultVisibility: publications.defaultVisibility })
-        .from(publications)
-        .where(eq(publications.id, publication.id))
-        .limit(1),
+    const actor: NonNullable<Actor> = { userId: session.userId };
+    const [postCounts, publicationVisibility] = await Promise.all([
+      countOwnerPostsByStatus(executor, actor),
+      getPublicationDefaultVisibilityForOwner(executor, actor),
     ]);
-
-    let draft = 0;
-    let published = 0;
-    let deleted = 0;
-    for (const row of postRows) {
-      if (row.status === "published") published += 1;
-      else if (row.status === "deleted") deleted += 1;
-      else draft += 1;
-    }
 
     return {
       kind: "ready",
       session,
       publication,
-      postCounts: { draft, published, deleted },
+      postCounts,
       preferences,
       topics,
-      publicationVisibility:
-        visibilityRows[0]?.defaultVisibility === "followers_only"
-          ? "followers_only"
-          : "public",
+      publicationVisibility: publicationVisibility ?? "public",
     };
   } catch {
     return { kind: "unavailable" };

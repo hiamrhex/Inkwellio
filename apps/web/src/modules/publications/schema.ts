@@ -8,7 +8,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { users } from "@/modules/identity";
+import { users } from "@/modules/identity/schema";
 import { slugFormatCheck } from "@/kernel/sql";
 import { RESERVED_SLUGS } from "./slug-rules";
 
