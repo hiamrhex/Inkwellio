@@ -27,20 +27,6 @@ export interface RequestJsonOptions extends RequestInit {
   fetchImpl?: typeof fetch;
 }
 
-export const TITLE_MAX_CHARS = 200;
-export const BODY_MAX_BYTES = 102_400;
-export const MAX_TOPIC_SELECTIONS = 3;
-
-const textEncoder = new TextEncoder();
-
-export function utf8ByteLength(value: string): number {
-  return textEncoder.encode(value).length;
-}
-
-export function codePointLength(value: string): number {
-  return [...value].length;
-}
-
 /**
  * Generates an opaque idempotency request header for lifecycle mutations.
  */
@@ -52,76 +38,6 @@ export function createRequestId(): string {
     return crypto.randomUUID();
   }
   return `studio-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-const RESERVED_HANDLE_SLUGS = new Set([
-  "about",
-  "account",
-  "admin",
-  "api",
-  "auth",
-  "dashboard",
-  "explore",
-  "feed",
-  "forgot-password",
-  "health",
-  "help",
-  "history",
-  "legal",
-  "login",
-  "logout",
-  "new",
-  "p",
-  "privacy",
-  "publications",
-  "reset-password",
-  "search",
-  "settings",
-  "sign-in",
-  "sign-up",
-  "signin",
-  "signup",
-  "status",
-  "studio",
-  "support",
-  "terms",
-  "topics",
-  "u",
-  "user",
-  "verify-email",
-]);
-
-/**
- * Normalizes a custom publication handle input for live URL previews.
- */
-export function normalizeHandleInput(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64)
-    .replace(/-+$/g, "");
-}
-
-/**
- * Pure client-side handle preview matching the server's NFKD publication slug rule.
- */
-export function slugifyHandlePreview(input: string): string {
-  const normalized = input
-    .normalize("NFKD")
-    .replace(/ß/g, "ss")
-    .replace(/[æÆ]/g, "ae")
-    .replace(/[œŒ]/g, "oe")
-    .replace(/[øØ]/g, "o")
-    .replace(/[łŁ]/g, "l")
-    .replace(/[\u0300-\u036f]/g, "");
-  let slug = normalizeHandleInput(normalized);
-  if (!slug) return "";
-  if (RESERVED_HANDLE_SLUGS.has(slug)) {
-    slug = `${slug.slice(0, 60).replace(/-+$/g, "")}-pub`;
-  }
-  return slug;
 }
 
 /**
@@ -399,28 +315,4 @@ export async function requestAccountExportDownload(
   };
 }
 
-/**
- * Toggles a curated topic slug while enforcing the ADR-012 3-topic ceiling.
- */
-export function toggleTopicSelection(
-  selected: readonly string[],
-  slug: string,
-  maxTopics = MAX_TOPIC_SELECTIONS,
-): { readonly next: string[]; readonly atLimit: boolean } {
-  if (selected.includes(slug)) {
-    return {
-      next: selected.filter((item) => item !== slug),
-      atLimit: false,
-    };
-  }
-  if (selected.length >= maxTopics) {
-    return {
-      next: [...selected],
-      atLimit: true,
-    };
-  }
-  return {
-    next: [...selected, slug],
-    atLimit: false,
-  };
-}
+

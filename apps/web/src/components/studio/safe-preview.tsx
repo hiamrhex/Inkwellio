@@ -1,7 +1,7 @@
 "use client";
 
 import Markdown from "react-markdown";
-import { BODY_MAX_BYTES, utf8ByteLength } from "./api";
+import { BODY_MAX_BYTES, byteLength } from "@/modules/posts/input-rules";
 
 /**
  * Client-side URL safety filter matching `modules/posts/render`:
@@ -48,7 +48,7 @@ export interface SafeMarkdownPreviewProps {
  * enforces safe link protocols + `ugc` rel, and neutralizes remote images into links.
  */
 export function SafeMarkdownPreview({ content }: SafeMarkdownPreviewProps) {
-  const bytes = utf8ByteLength(content);
+  const bytes = byteLength(content);
   if (bytes > BODY_MAX_BYTES) {
     return (
       <p

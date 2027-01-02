@@ -15,6 +15,7 @@ import {
   type PostStatus,
 } from "@/modules/posts";
 import { normalizeTopicSlug } from "../reads";
+import { MAX_POST_TOPICS } from "../topic-selection";
 
 /**
  * Writer topic assignment (ADR-012).
@@ -27,8 +28,6 @@ import { normalizeTopicSlug } from "../reads";
  * The ownership rule is the posts module's own (`assertOwner`): a stranger is
  * FORBIDDEN, and a missing or deleted post is NOT_FOUND for everyone.
  */
-
-export const MAX_POST_TOPICS = 3;
 
 export type SetPostTopicsInput = {
   readonly actor: Actor;

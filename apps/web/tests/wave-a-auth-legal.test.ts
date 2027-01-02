@@ -125,7 +125,11 @@ describe("Wave A Phase A2 — Auth & Legal policy, shell, and accessibility", ()
   it("computes safeRedirect server-side on /sign-in and never imports @/modules/identity in client files", () => {
     expect(signInPage).toContain("safeRedirect");
     expect(signInPage).toContain("@/modules/identity");
-    const forbiddenClientImport = /\bfrom\s+["']@\/(modules\/identity|kernel\/)/;
+    // The pure password-limits file has no server imports and is the single
+    // source the identity policy and browser forms share. Every other path
+    // into @/modules/identity or @/kernel stays forbidden in client files.
+    const forbiddenClientImport =
+      /\bfrom\s+["']@\/(?:kernel\/|modules\/identity(?:\/(?!password-limits["'])[^"']*)?["'])/;
     for (const clientSrc of [
       authUtils,
       signInForm,
@@ -138,6 +142,12 @@ describe("Wave A Phase A2 — Auth & Legal policy, shell, and accessibility", ()
       expect(clientSrc).not.toMatch(/\belite\b/i);
     }
     expect(`import { safeRedirect } from "@/modules/identity";`).toMatch(forbiddenClientImport);
+    expect(`import { validatePassword } from "@/modules/identity/password-policy";`).toMatch(
+      forbiddenClientImport,
+    );
+    expect(`import { PASSWORD_MIN_LENGTH } from "@/modules/identity/password-limits";`).not.toMatch(
+      forbiddenClientImport,
+    );
   });
 
   it("uses real Better Auth endpoints, non-enumerating UX, visible labels, aria-describedby & 44px controls", () => {

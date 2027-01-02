@@ -66,6 +66,11 @@ export {
 } from "./service/social";
 export { BODY_MAX_BYTES, TITLE_MAX, byteLength, parseBodyMarkdown, parseTitle } from "./validation";
 export {
+  bodyValidationMessage,
+  codePointLength,
+  titleValidationMessage,
+} from "./input-rules";
+export {
   autosaveDraft,
   loadPostOwner,
   saveDraft,

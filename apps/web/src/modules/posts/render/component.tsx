@@ -1,6 +1,6 @@
 import React from "react";
 import Markdown from "react-markdown";
-import { BODY_MAX_BYTES, byteLength } from "../validation";
+import { BODY_MAX_BYTES, byteLength } from "../input-rules";
 
 export const MAX_MARKDOWN_BYTES = BODY_MAX_BYTES; // 102,400 bytes (100 KiB per A8)
 

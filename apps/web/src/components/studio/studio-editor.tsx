@@ -5,16 +5,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BODY_MAX_BYTES,
-  MAX_TOPIC_SELECTIONS,
-  TITLE_MAX_CHARS,
-  codePointLength,
-  formatApiFailure,
-  normalizeHandleInput,
-  requestJson,
+  TITLE_MAX,
+  bodyValidationMessage,
+  byteLength as utf8ByteLength,
+  titleValidationMessage,
+} from "@/modules/posts/input-rules";
+import { normalizeHandleInput } from "@/modules/publications/slug-rules";
+import {
+  MAX_POST_TOPICS,
   toggleTopicSelection,
-  utf8ByteLength,
-  type ApiFailure,
-} from "./api";
+} from "@/modules/topics/topic-selection";
+import { formatApiFailure, requestJson, type ApiFailure } from "./api";
 import { SafeMarkdownPreview } from "./safe-preview";
 
 export interface StudioTopicOption {
@@ -184,20 +185,15 @@ export function StudioEditor({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [settingsOpen]);
 
-  const titleChars = codePointLength(title);
   const bodyBytes = utf8ByteLength(bodyMarkdown);
   const wordCount = countMarkdownWords(bodyMarkdown);
   const isDirty =
     status !== "deleted" &&
     (title !== lastSaved.title || bodyMarkdown !== lastSaved.bodyMarkdown);
+  const titleError = titleValidationMessage(title);
+  const bodyError = bodyValidationMessage(bodyMarkdown);
   const validDraftInputs =
-    status !== "deleted" &&
-    titleChars >= 1 &&
-    titleChars <= TITLE_MAX_CHARS &&
-    !title.includes("\n") &&
-    !title.includes("\r") &&
-    bodyBytes >= 1 &&
-    bodyBytes <= BODY_MAX_BYTES;
+    status !== "deleted" && titleError === null && bodyError === null;
 
   function applyFailure(res: ApiFailure) {
     setBannerFailureStatus(res.status);
@@ -233,7 +229,7 @@ export function StudioEditor({
       if (mode === "manual") {
         setBannerFailureStatus(400);
         setBannerMessage(
-          `Title must be 1-${TITLE_MAX_CHARS} characters (single line) and body must be 1-${BODY_MAX_BYTES.toLocaleString()} UTF-8 bytes.`,
+          `Title must be 1-${TITLE_MAX} characters (single line) and body must be 1-${BODY_MAX_BYTES.toLocaleString()} UTF-8 bytes.`,
         );
       }
       return null;
@@ -758,7 +754,7 @@ export function StudioEditor({
               id="post-title"
               name="title"
               type="text"
-              maxLength={TITLE_MAX_CHARS}
+              maxLength={TITLE_MAX}
               disabled={status === "deleted"}
               value={title}
               onChange={(e) => {
@@ -952,7 +948,7 @@ export function StudioEditor({
                 Football topics
               </h3>
               <span className="font-mono text-xs" style={{ color: "var(--text-faint)" }}>
-                {selectedSlugs.length}/{MAX_TOPIC_SELECTIONS} selected
+                {selectedSlugs.length}/{MAX_POST_TOPICS} selected
               </span>
             </div>
 
@@ -989,7 +985,7 @@ export function StudioEditor({
 
             {topicLimitNotice ? (
               <p className="studio-drawer-hint">
-                Maximum {MAX_TOPIC_SELECTIONS} topics allowed per post. Deselect one first.
+                Maximum {MAX_POST_TOPICS} topics allowed per post. Deselect one first.
               </p>
             ) : null}
 

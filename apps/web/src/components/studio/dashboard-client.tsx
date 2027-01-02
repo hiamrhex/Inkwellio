@@ -4,12 +4,10 @@ import { useEffect, useState, type FormEvent, type KeyboardEvent as ReactKeyboar
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  formatApiFailure,
   normalizeHandleInput,
-  requestJson,
   slugifyHandlePreview,
-  type ApiFailure,
-} from "./api";
+} from "@/modules/publications/slug-rules";
+import { formatApiFailure, requestJson, type ApiFailure } from "./api";
 import type { DashboardPostSummary } from "./server-data";
 
 export interface DashboardPublication {

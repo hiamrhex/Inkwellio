@@ -7,8 +7,13 @@
  * used for the weakness checks.
  */
 
-export const PASSWORD_MIN_LENGTH = 10;
-export const PASSWORD_MAX_LENGTH = 128;
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_MESSAGE,
+} from "./password-limits";
+
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_POLICY_MESSAGE };
 
 /** Curated blocklist of common and previously breached passwords (220+ entries). */
 export const PASSWORD_DENYLIST: readonly string[] = [
@@ -147,7 +152,7 @@ export function validatePassword(
   if (length < PASSWORD_MIN_LENGTH) {
     return {
       ok: false,
-      reason: `Use at least ${PASSWORD_MIN_LENGTH} characters. Passphrases with spaces are welcome.`,
+      reason: PASSWORD_POLICY_MESSAGE,
     };
   }
   if (password.length > PASSWORD_MAX_LENGTH) {

@@ -1,10 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import {
-  requestJson,
-  toggleTopicSelection,
-} from "../src/components/studio/api";
+import { requestJson } from "../src/components/studio/api";
+import { toggleTopicSelection } from "../src/modules/topics";
 import { DashboardClient } from "../src/components/studio/dashboard-client";
 import { SafeMarkdownPreview } from "../src/components/studio/safe-preview";
 import { StudioEditor } from "../src/components/studio/studio-editor";

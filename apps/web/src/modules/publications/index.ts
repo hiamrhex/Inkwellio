@@ -5,7 +5,17 @@
  * this table, so the shared domain primitives live here and posts re-exports
  * them. No import here may reach into `modules/posts`.
  */
-export { publications, publicationSlugHistory, RESERVED_SLUGS } from "./schema";
+export { publications, publicationSlugHistory } from "./schema";
+export {
+  MAX_SLUG_LENGTH,
+  RESERVED_SLUGS,
+  SLUG_PATTERN,
+  isReservedSlug,
+  normalizeHandleInput,
+  slugify,
+  slugifyHandlePreview,
+  withNumericSuffix,
+} from "./slug-rules";
 export {
   ServiceError,
   conflict,
@@ -27,7 +37,7 @@ export {
   type Queryable,
   type ServiceErrorCode,
 } from "./domain";
-export { MAX_SLUG_LENGTH, SLUG_PATTERN, isReservedSlug, parseSlug, slugify, withNumericSuffix } from "./slugs";
+export { parseSlug } from "./slugs";
 export { ensurePublication, type EnsurePublicationInput, type Publication } from "./service";
 export {
   getPublicationById,

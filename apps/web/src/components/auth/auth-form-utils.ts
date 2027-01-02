@@ -1,18 +1,18 @@
 /**
- * Client-safe helpers for auth forms. Never imports @/modules/identity (server-only).
+ * Client-safe helpers for auth forms. Imports only the module's pure password
+ * limits, never the server-only identity entry point.
  */
+import {
+  PASSWORD_HINT,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_POLICY_MESSAGE,
+} from "@/modules/identity/password-limits";
 
-export const MIN_PASSWORD_LENGTH = 10;
-export const MAX_PASSWORD_LENGTH = 128;
+export { PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_POLICY_MESSAGE };
 
-/**
- * Mirrors the server's password-policy reason string
- * (`modules/identity/password-policy.ts`). The forms show the exact message the
- * API returns so the two never disagree.
- */
-export const PASSWORD_POLICY_MESSAGE = `Use at least ${MIN_PASSWORD_LENGTH} characters. Passphrases with spaces are welcome.`;
-export const PASSWORD_HINT =
-  "At least 10 characters — passphrases with spaces work well";
+export const MIN_PASSWORD_LENGTH = PASSWORD_MIN_LENGTH;
+export const MAX_PASSWORD_LENGTH = PASSWORD_MAX_LENGTH;
 
 export const RATE_LIMIT_MESSAGE = "Too many attempts. Try again in a few minutes.";
 export const EMAIL_FAILED_MESSAGE = "We could not send the email. Try again shortly.";

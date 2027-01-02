@@ -10,33 +10,9 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "@/modules/identity";
 import { slugFormatCheck } from "@/kernel/sql";
+import { RESERVED_SLUGS } from "./slug-rules";
 
-/**
- * Slugs that would collide with a route, a file, or a future feature.
- * `p` is the internal route the `/@slug` rewrite points at (ADR-011), and
- * `_next` is reserved by the framework. A8 fixes the list; this constant is the
- * single source for both the CHECK and the create-form validation.
- */
-export const RESERVED_SLUGS = [
-  "about",
-  "admin",
-  "api",
-  "edit",
-  "health",
-  "login",
-  "new",
-  "p",
-  "privacy",
-  "rss",
-  "search",
-  "settings",
-  "sign-in",
-  "sign-up",
-  "sitemap",
-  "terms",
-  "topics",
-  "_next",
-] as const;
+export { RESERVED_SLUGS };
 
 /** One generated list, so the CHECK cannot drift from the exported constant. */
 const RESERVED_SLUGS_SQL = RESERVED_SLUGS.map((slug) => `'${slug}'`).join(",");

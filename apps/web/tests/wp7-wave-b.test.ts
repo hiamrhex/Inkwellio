@@ -11,8 +11,8 @@ import {
   parseRetryAfterSeconds,
   requestAccountExportDownload,
   requestJson,
-  slugifyHandlePreview,
 } from "../src/components/studio/api";
+import { slugifyHandlePreview } from "../src/modules/publications";
 import { DashboardClient } from "../src/components/studio/dashboard-client";
 import { SettingsPrivacyClient } from "../src/components/studio/settings-privacy-client";
 import {
@@ -122,7 +122,8 @@ describe("WP7 Wave B Milestone 1: Layer 64, Workspace Shell & Dashboard", () => 
   it("slugifies live handle preview identically for accents and reserved words", () => {
     expect(slugifyHandlePreview("Half-Space Notebook")).toBe("half-space-notebook");
     expect(slugifyHandlePreview("Straße Café")).toBe("strasse-cafe");
-    expect(slugifyHandlePreview("dashboard")).toBe("dashboard-pub");
+    expect(slugifyHandlePreview("edit")).toBe("edit-pub");
+    expect(slugifyHandlePreview("dashboard")).toBe("dashboard");
   });
 
   it("renders the workspace app shell with sidebar sections and a single Sign out", () => {
